@@ -2,7 +2,7 @@
 // and every edit (reschedule, stops, bookings, cancel).
 import {
   get, del, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, subLabel, confirmBox, plural,
-  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays, emptyState,
+  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays, emptyState, placeThumb,
 } from './ui.js';
 import { createMap, pinIcon, stopIcon } from './map.js';
 import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
@@ -161,7 +161,7 @@ function bkRow(b) {
     <div class="time"><b>${b.type === 'hotel' ? 'Stay' : fmtTime(b.start)}</b>${b.type === 'hotel'
       ? `${fmtDate(b.start, { year: false })} – ${fmtDate(b.end, { year: false })}`
       : `until ${b.start.slice(0, 10) === b.end.slice(0, 10) ? fmtTime(b.end) : fmtDate(b.end, { year: false })}`}</div>
-    ${placeIcon(b.type, 30)}
+    ${placeThumb(b, 30)}
     <div><a href="#/explore/${b.destination_id}/${b.attraction_id}" style="color:var(--ink);font-weight:600;text-decoration:none">${esc(b.name)}</a>
       <div class="muted small">${stars(b.rating)} ${subLabel(b)} · party of ${b.no_people}</div></div>
     <div class="cost">${c.value === null ? '<small>pay at venue</small>' : money(c.value)}<small>${c.value === null ? '' : c.note}</small></div>
@@ -376,7 +376,7 @@ async function pickPlace(trip, destinationId, { day = null, type: startType = ''
     const q = qIn.value.trim().toLowerCase();
     const shown = items.filter((p) => !q || p.name.toLowerCase().includes(q));
     box.innerHTML = shown.length ? shown.map((p) => `
-      <div class="place" data-id="${p.attraction_id}">${placeIcon(p.type)}
+      <div class="place" data-id="${p.attraction_id}">${placeThumb(p)}
         <div class="grow"><div class="name">${esc(p.name)}</div><div class="meta">${stars(p.rating)} · ${subLabel(p)}</div></div>
         <div class="price">${p.type === 'hotel' ? `${money(p.hotel_price)}<small>per night</small>` : p.type === 'activity' ? `${money(p.activity_price)}<small>${Number(p.activity_price) ? 'per person' : ''}</small>` : ''}</div>
       </div>`).join('') : '<div class="empty">Everything here is already booked, or nothing matches.</div>';

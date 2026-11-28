@@ -28,6 +28,8 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+// Downloaded place photos (npm run enrich); fine if the folder is empty.
+app.use('/photos', express.static(path.join(__dirname, 'public', 'photos'), { maxAge: '7d' }));
 app.use('/api/destinations', require('./routes/destinations'));
 app.use('/api/attractions', require('./routes/attractions'));
 app.use('/api/trips', require('./routes/trips'));
@@ -38,6 +40,7 @@ app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'No such 
 app.use(errorMiddleware);
 
 const PORT = Number(process.env.PORT || 3000);
+const { ensurePhotoSchema } = require('./lib/schema');
 app.listen(PORT, async () => {
   console.log(`Travel Pal running at http://localhost:${PORT}`);
   try {
@@ -46,6 +49,7 @@ app.listen(PORT, async () => {
     const [cols] = await pool.query(
       "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'attraction' AND column_name = 'latitude'");
     if (!cols[0].n) console.warn('WARNING: attraction.latitude is missing. Run sql/a4_upgrade.sql (see README).');
+    else await ensurePhotoSchema(pool, { log: console.log });
   } catch (e) {
     console.error('Could not connect to MySQL:', e.message);
     console.error('Check that MySQL is running and that .env has the right DB_USER / DB_PASSWORD.');

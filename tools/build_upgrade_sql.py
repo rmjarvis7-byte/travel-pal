@@ -135,6 +135,7 @@ w("""-- =====================================================================
 -- 3. Approximate map positions for all other attractions
 -- 4. Trigger: a trip's dates cannot be changed to exclude one of its stops
 -- 5. destination_traffic view (trips per destination)
+-- 6. Real-place columns and the attraction_photo table (filled by npm run enrich)
 -- =====================================================================
 USE travel_pal;
 
@@ -389,6 +390,33 @@ SELECT d.destination_id, d.city, d.country, COUNT(td.trip_id) AS num_trips
 FROM destination d
 LEFT JOIN trip_destination td ON td.destination_id = d.destination_id
 GROUP BY d.destination_id, d.city, d.country;
+
+-- ---------------------------------------------------------------------
+-- 6. Real-place details and photos (filled by `npm run enrich`, which pulls
+--    OpenStreetMap places and Wikimedia Commons photos for the cities with
+--    real neighbourhoods). Empty until that runs; the app works either way.
+-- ---------------------------------------------------------------------
+ALTER TABLE attraction
+    ADD COLUMN osm_ref        VARCHAR(30)  NULL,
+    ADD COLUMN street_address VARCHAR(150) NULL,
+    ADD COLUMN website        VARCHAR(255) NULL,
+    ADD COLUMN opening_hours  VARCHAR(255) NULL,
+    ADD CONSTRAINT uq_attraction_osm_ref UNIQUE (osm_ref);
+
+CREATE TABLE attraction_photo (
+    photo_id      INT AUTO_INCREMENT PRIMARY KEY,
+    attraction_id INT          NOT NULL,
+    file_path     VARCHAR(255) NOT NULL,
+    credit        VARCHAR(255) NOT NULL,
+    license       VARCHAR(100) NOT NULL,
+    source_page   VARCHAR(500) NOT NULL,
+    nearby        BOOLEAN      NOT NULL DEFAULT FALSE,
+    sort_order    TINYINT      NOT NULL DEFAULT 0,
+    CONSTRAINT fk_photo_attraction FOREIGN KEY (attraction_id)
+        REFERENCES attraction (attraction_id) ON DELETE CASCADE,
+    CONSTRAINT uq_photo_file UNIQUE (attraction_id, file_path),
+    INDEX idx_photo_attraction (attraction_id, sort_order)
+);
 
 -- Quick check
 SELECT d.city, d.country,

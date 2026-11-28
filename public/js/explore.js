@@ -3,7 +3,7 @@
 // places; book any place onto a trip.
 import {
   get, del, patch, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, priceLabel, subLabel,
-  confirmBox, plural, typeahead, fmtRange, skeleton, emptyState,
+  confirmBox, plural, typeahead, fmtRange, skeleton, emptyState, placeThumb, kindLine,
 } from './ui.js';
 import { createMap, pinIcon, cityIcon } from './map.js';
 import { placeForm, addToTrip, newTripForm, cityForm } from './dialogs.js';
@@ -327,7 +327,7 @@ function drawPlaces() {
     if (p.latitude === null) continue;
     const m = L.marker([p.latitude, p.longitude], { icon: pinIcon(p.type), riseOnHover: true, title: p.name, ptype: p.type });
     m.bindPopup(() => popupHtml(p), { maxWidth: 320, minWidth: 300, autoPanPaddingTopLeft: [20, 60] });
-    m.on('popupopen', (e) => { wirePopup(e.popup, p); loadNearby(e.popup, p); });
+    m.on('popupopen', (e) => { wirePopup(e.popup, p); loadNearby(e.popup, p); if (p.photo) loadPhotos(e.popup, p); });
     m.on('popupclose', () => state.nearbyLayer.clearLayers());
     m.on('mouseover', () => hl(p.attraction_id, true));
     m.on('mouseout', () => hl(p.attraction_id, false));
@@ -345,7 +345,7 @@ function renderList() {
   root.querySelector('#count-sub').textContent = Object.entries(counts).map(([t, k]) => `${k} ${(k === 1 ? TYPE_LABEL[t] : TYPE_PLURAL[t]).toLowerCase()}`).join(' · ');
   list.innerHTML = n ? state.places.map((p) => `
     <div class="place" data-id="${p.attraction_id}">
-      ${placeIcon(p.type)}
+      ${placeThumb(p)}
       <div class="grow">
         <div class="name">${esc(p.name)}</div>
         <div class="meta">${stars(p.rating)} · ${subLabel(p)}</div>
@@ -405,6 +405,34 @@ function focusPlace(id) {
   });
 }
 
+function relayout(popup) {
+  if (!popup.isOpen()) return;
+  popup._updateLayout?.();
+  popup._updatePosition?.();
+  popup._adjustPan?.();
+}
+
+/** Photo carousel with the credit and licence each Wikimedia photo requires. */
+async function loadPhotos(popup, p) {
+  const hero = popup.getElement()?.querySelector('[data-hero]');
+  if (!hero) return;
+  const d = await get(`/api/attractions/${p.attraction_id}`).catch(() => null);
+  const photos = d?.photos || [];
+  if (!photos.length) { hero.querySelector('.cap')?.remove(); return; }
+  let i = 0;
+  const show = () => {
+    const ph = photos[i];
+    hero.innerHTML = `<img src="${esc(ph.file_path)}" alt="Photo of ${esc(p.name)}">
+      ${photos.length > 1 ? `<button class="ph-nav prev" aria-label="Previous photo">‹</button><button class="ph-nav next" aria-label="Next photo">›</button><span class="ph-count">${i + 1}/${photos.length}</span>` : ''}
+      ${ph.nearby ? '<span class="ph-near">Taken nearby</span>' : ''}
+      <div class="cap"><a href="${esc(ph.source_page)}" target="_blank" rel="noopener">${esc(ph.credit)}</a> · ${esc(ph.license)} · Wikimedia Commons</div>`;
+    hero.querySelector('.prev')?.addEventListener('click', (e) => { e.stopPropagation(); i = (i + photos.length - 1) % photos.length; show(); });
+    hero.querySelector('.next')?.addEventListener('click', (e) => { e.stopPropagation(); i = (i + 1) % photos.length; show(); });
+  };
+  show();
+  relayout(popup);
+}
+
 async function loadNearby(popup, p) {
   const box = popup.getElement()?.querySelector('[data-nearby]');
   if (!box) return;
@@ -423,10 +451,7 @@ async function loadNearby(popup, p) {
   // Content grew: re-layout and keep the whole popup on screen. (Not
   // popup.update(): that re-runs the content function and would wipe the
   // nearby list and the button handlers.)
-  if (!popup.isOpen()) return;
-  popup._updateLayout?.();
-  popup._updatePosition?.();
-  popup._adjustPan?.();
+  relayout(popup);
 }
 
 function popupHtml(p) {
@@ -434,8 +459,15 @@ function popupHtml(p) {
   if (p.type === 'hotel') facts.push(['Room', esc(p.room_type)], ['Nightly rate', money(p.hotel_price)]);
   if (p.type === 'restaurant') facts.push(['Cuisine', esc(p.cuisine)], ['Style', esc(p.restaurant_type)]);
   if (p.type === 'activity') facts.push(['Price', `${money(p.activity_price)}${Number(p.activity_price) ? ' per person' : ''}`], ['Duration', `${Number(p.duration)} hours`]);
-  facts.push(['Where', esc(p.address || '')], ['Booked', plural(p.bookings ?? 0, 'time')]);
+  facts.push(['Where', esc(p.address || '')]);
+  if (p.street_address) facts.push(['Address', esc(p.street_address)]);
+  if (p.opening_hours) facts.push(['Hours', esc(p.opening_hours)]);
+  if (p.website && /^https?:\/\//.test(p.website)) facts.push(['Website', `<a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(p.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 34))}</a>`]);
+  facts.push(['Booked', plural(p.bookings ?? 0, 'time')]);
   return `<div class="pop">
+    <div class="pop-hero ${p.photo ? '' : `ph-${p.type}`}" data-hero>${p.photo
+    ? `<img src="${esc(p.photo)}" alt="Photo of ${esc(p.name)}"><div class="cap">Loading credit…</div>`
+    : `<div class="ph-ico">${ICON[p.type]}</div><div class="ph-txt">${esc(kindLine(p))}</div>`}</div>
     <div class="row"><span class="badge bg-${p.type}">${TYPE_LABEL[p.type]}</span>${stars(p.rating)}<span class="spacer"></span><span class="muted small">#${p.attraction_id}</span></div>
     <h3>${esc(p.name)}</h3>
     ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ''}

@@ -8,7 +8,9 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node tools/smoke-test.js",
-    "setup-db": "node tools/setup-db.js"
+    "setup-db": "node tools/setup-db.js",
+    "enrich": "node tools/enrich.js",
+    "dump": "node tools/dump-db.js"
   },
   "engines": {
     "node": ">=18"
@@ -17,7 +19,6 @@
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3",
     "leaflet.markercluster": "^1.5.3",
     "mysql2": "^3.11.5",
     "topojson-client": "^3.1.0",

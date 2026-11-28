@@ -127,10 +127,18 @@ const expectError = async (name, p, status, re) => {
   check('remove city and its places', delCity.ok && delCity.data.places_removed === 1);
   await expectError('city with trips cannot be removed', call('DELETE', `/api/destinations/${lon.destination_id}`), 409, /stop on/);
 
+  console.log('\nReal places and photos');
+  const anyPlace = await call('GET', `/api/attractions?destination_id=${lon.destination_id}&limit=1`);
+  const one = anyPlace.data[0];
+  check('search rows carry photo and street address fields', anyPlace.ok && 'photo' in one && 'street_address' in one);
+  const detail = await call('GET', `/api/attractions/${one.attraction_id}`);
+  check('place detail lists its photos with credit and licence',
+    detail.ok && Array.isArray(detail.data.photos) && detail.data.photos.every((ph) => ph.credit && ph.license && ph.source_page));
+
   console.log('\nInsights');
   for (const p of ['overview', 'leaderboard', 'hidden-gems', 'countries', 'top-travellers']) {
     const r = await call('GET', `/api/insights/${p}`);
-    check(`insights/${p}`, r.ok && (Array.isArray(r.data) ? r.data.length > 0 : Object.keys(r.data).length === 10));
+    check(`insights/${p}`, r.ok && (Array.isArray(r.data) ? r.data.length > 0 : Object.keys(r.data).length === 11));
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

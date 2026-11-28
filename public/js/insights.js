@@ -3,7 +3,7 @@ import { get, post, esc, money, stars, TYPE_LABEL, placeIcon, toast, confirmBox,
 
 let root;
 const TABLE_INFO = {
-  app_user: 'Travellers', trip: 'Trips', trip_destination: 'Trip stops', trip_attraction: 'Bookings',
+  app_user: 'Travellers', trip: 'Trips', attraction_photo: 'Place photos', trip_destination: 'Trip stops', trip_attraction: 'Bookings',
   destination: 'Cities', destination_attraction: 'City ↔ place links', attraction: 'All places',
   hotel: 'Hotels', restaurant: 'Restaurants', activity: 'Activities',
 };
@@ -14,7 +14,7 @@ export function mountInsights(el) {
     <div class="page-title"><div class="grow"><h1>Insights</h1><p>Questions the database can answer. Each card is one SQL query; open the SQL console to see it.</p></div>
       <button class="btn" id="ins-refresh">Refresh</button></div>
     <div class="ins-grid">
-      <div class="card span-12"><div class="card-h"><h3>The database at a glance</h3><span class="muted small">all 10 tables</span></div>
+      <div class="card span-12"><div class="card-h"><h3>The database at a glance</h3><span class="muted small">all 11 tables</span></div>
         <div class="card-b"><div class="tables" id="ins-tables"></div></div></div>
       <div class="card span-7"><div class="card-h"><h3 class="grow">Most visited cities</h3>
         <select class="input" id="lb-country" style="width:auto"><option value="">All countries</option></select></div>

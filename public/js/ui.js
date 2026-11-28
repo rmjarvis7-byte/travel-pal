@@ -348,6 +348,19 @@ export function placeIcon(type, size = 36) {
   return `<div class="ico bg-${type}" style="width:${size}px;height:${size}px">${ICON[type] || ICON.pin}</div>`;
 }
 
+/** Photo thumbnail when the place has one (npm run enrich), else the type icon. */
+export function placeThumb(a, size = 36) {
+  if (!a.photo) return placeIcon(a.type, size);
+  return `<div class="ico thumb" style="width:${size}px;height:${size}px"><img src="${esc(a.photo)}" alt="" loading="lazy" onerror="this.parentNode.outerHTML='${placeIcon(a.type, size).replace(/"/g, '&quot;').replace(/'/g, '&#39;')}'"><i class="bg-${a.type}"></i></div>`;
+}
+
+/** What a place is, in a few words, for photo placeholders. */
+export function kindLine(a) {
+  if (a.type === 'restaurant') return [a.cuisine, a.restaurant_type].filter(Boolean).join(' · ');
+  if (a.type === 'hotel') return a.room_type ? `Hotel · ${a.room_type}` : 'Hotel';
+  return 'Activity';
+}
+
 export function priceLabel(a) {
   if (a.type === 'hotel') return `${money(a.hotel_price)}<small>per night</small>`;
   if (a.type === 'activity') return `${money(a.activity_price)}<small>${Number(a.activity_price) ? 'per person' : ''}</small>`;

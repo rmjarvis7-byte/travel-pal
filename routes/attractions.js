@@ -131,7 +131,11 @@ router.get('/:id', wrap(async (req, res) => {
     LIMIT 8`, [id]);
   const [{ n }] = await query(res.locals.sql,
     'SELECT COUNT(*) AS n FROM trip_attraction WHERE attraction_id = ?', [id]);
-  send(res, { ...a, bookings: n, recent_bookings: trips });
+  const photos = await query(res.locals.sql, `
+    SELECT photo_id, file_path, credit, license, source_page, nearby
+    FROM attraction_photo WHERE attraction_id = ?
+    ORDER BY nearby, sort_order`, [id]);
+  send(res, { ...a, bookings: n, recent_bookings: trips, photos });
 }));
 
 function readCommon(b) {

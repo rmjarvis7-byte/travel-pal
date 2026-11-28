@@ -4,7 +4,7 @@ const { query } = require('../db');
 const { wrap, send } = require('../lib/http');
 const v = require('../lib/validate');
 
-// GET /api/insights/overview -> row count of all 10 tables
+// GET /api/insights/overview -> row count of the 10 A3 tables plus attraction_photo
 router.get('/overview', wrap(async (req, res) => {
   const [row] = await query(res.locals.sql, `
     SELECT (SELECT COUNT(*) FROM app_user)               AS app_user,
@@ -16,7 +16,8 @@ router.get('/overview', wrap(async (req, res) => {
            (SELECT COUNT(*) FROM activity)               AS activity,
            (SELECT COUNT(*) FROM trip_destination)       AS trip_destination,
            (SELECT COUNT(*) FROM trip_attraction)        AS trip_attraction,
-           (SELECT COUNT(*) FROM destination_attraction) AS destination_attraction`);
+           (SELECT COUNT(*) FROM destination_attraction) AS destination_attraction,
+           (SELECT COUNT(*) FROM attraction_photo)       AS attraction_photo`);
   send(res, row);
 }));
 

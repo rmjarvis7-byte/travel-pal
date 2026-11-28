@@ -44,3 +44,16 @@ teammate's draft repo. Constraints: Node/Express + mysql2, credentials only in `
 See `DEBUG_LOG.md`: e.g. a fan-out join that skewed an average, a regex that hung the setup
 script, and a map layer that mis-painted at street zoom. Each was caught by testing, not by
 reading the code.
+
+## Real places and photos
+
+> is there any way we can scrape google maps data or something so its more thoroughly detailed, access to images for attractions, etc
+
+> im a little concerned with wikimedia photos for little restuarants and stuff bc id like images for that if possible, but i think pass on tripadvisor api if calls are limited
+
+> pass on pexels and mapillary
+
+Decision: no Google scraping (against Google's terms) and no paid or keyed APIs. Real place data
+comes from OpenStreetMap (Overpass API, ODbL) and photos only from Wikimedia Commons, with credit
+and licence stored per photo. Small restaurants rarely have a Commons photo, so the app falls back
+to Commons photos taken within 40 m (labelled "Taken nearby") and then to a coloured placeholder.

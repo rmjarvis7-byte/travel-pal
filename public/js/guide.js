@@ -60,6 +60,17 @@ export function mountGuide(el) {
       Nine more cities (Toronto, New York, Paris, London UK, Rome, Barcelona, Lisbon, Porto and Tokyo) have pins in their real
       neighbourhoods. Pins in the other cities are placed approximately around the city centre.
     </div></div>
+    <h2 style="margin:26px 0 12px">Real places, photos and credits</h2>
+    <div class="card"><div class="card-b" style="padding-top:16px;line-height:1.6">
+      <code>npm run enrich</code> fills the ten real-street cities with real hotels, restaurants and sights from
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (© OpenStreetMap contributors, ODbL),
+      and downloads photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>.
+      Every photo shows its author and licence in the place's popup, with a link to its Commons page; photos marked
+      <b>Taken nearby</b> were taken within 40 m of the place rather than of the place itself. Generated places that
+      already had bookings keep their bookings and take the identity of a real place of the same kind.
+      Places without a photo show a coloured placeholder. Photos are stored in <code>public/photos</code> and listed in
+      the <code>attraction_photo</code> table.
+    </div></div>
     <h2 style="margin:26px 0 12px">Keyboard shortcuts</h2>
     <div class="card"><div class="card-b shortcuts" style="padding-top:16px">
       <div><kbd>/</kbd> Search the current page</div>
