@@ -443,6 +443,49 @@ INSERT INTO trip_attraction (`start`, `end`, no_people, attraction_id, trip_id) 
 INSERT INTO trip_attraction (`start`, `end`, no_people, attraction_id, trip_id) VALUES ('2026-01-20 14:00:00', '2026-01-20 16:00:00', 4, @x3, @t);
 
 -- ---------------------------------------------------------------------
+-- 2b. Nine more cities with real neighbourhood placement
+-- ---------------------------------------------------------------------
+ALTER TABLE destination
+    ADD COLUMN map_detail ENUM('approximate', 'placed') NOT NULL DEFAULT 'approximate';
+UPDATE destination SET map_detail = 'placed' WHERE destination_id = @lon;
+DROP TABLE IF EXISTS tmp_area;
+CREATE TABLE tmp_area (city VARCHAR(100), country VARCHAR(100), k INT, area VARCHAR(100),
+                                 lat DECIMAL(8,6), lng DECIMAL(9,6));
+INSERT INTO tmp_area VALUES ('Toronto', 'Canada', 0, 'Financial District', 43.648000, -79.381000), ('Toronto', 'Canada', 1, 'Entertainment District', 43.645500, -79.390000), ('Toronto', 'Canada', 2, 'Kensington Market', 43.654500, -79.400500), ('Toronto', 'Canada', 3, 'Yorkville', 43.671000, -79.393000), ('Toronto', 'Canada', 4, 'Distillery District', 43.650300, -79.359600), ('Toronto', 'Canada', 5, 'Queen West', 43.647000, -79.409000), ('Toronto', 'Canada', 6, 'St. Lawrence', 43.648700, -79.371600), ('Toronto', 'Canada', 7, 'Harbourfront', 43.640500, -79.380000);
+INSERT INTO tmp_area VALUES ('New York', 'United States', 0, 'Midtown', 40.754900, -73.984000), ('New York', 'United States', 1, 'SoHo', 40.723300, -74.003000), ('New York', 'United States', 2, 'Greenwich Village', 40.733600, -74.002700), ('New York', 'United States', 3, 'Upper West Side', 40.787000, -73.975400), ('New York', 'United States', 4, 'Lower East Side', 40.715000, -73.984300), ('New York', 'United States', 5, 'Financial District', 40.707500, -74.008900), ('New York', 'United States', 6, 'Williamsburg', 40.714000, -73.958000), ('New York', 'United States', 7, 'Chelsea', 40.746500, -74.001400);
+INSERT INTO tmp_area VALUES ('Paris', 'France', 0, 'Le Marais', 48.859000, 2.362000), ('Paris', 'France', 1, 'Latin Quarter', 48.850000, 2.346000), ('Paris', 'France', 2, 'Saint-Germain', 48.854000, 2.333000), ('Paris', 'France', 3, 'Montmartre', 48.886700, 2.343100), ('Paris', 'France', 4, 'Champs-Elysees', 48.870000, 2.307000), ('Paris', 'France', 5, 'Opera', 48.871000, 2.332000), ('Paris', 'France', 6, 'Bastille', 48.853000, 2.370000), ('Paris', 'France', 7, 'Champ de Mars', 48.857000, 2.303000);
+INSERT INTO tmp_area VALUES ('London', 'United Kingdom', 0, 'Covent Garden', 51.511700, -0.124000), ('London', 'United Kingdom', 1, 'Soho', 51.513600, -0.136500), ('London', 'United Kingdom', 2, 'South Bank', 51.504000, -0.113000), ('London', 'United Kingdom', 3, 'Westminster', 51.499500, -0.134000), ('London', 'United Kingdom', 4, 'Shoreditch', 51.526000, -0.079000), ('London', 'United Kingdom', 5, 'Kensington', 51.499000, -0.193000), ('London', 'United Kingdom', 6, 'Camden', 51.539000, -0.142600), ('London', 'United Kingdom', 7, 'City of London', 51.513600, -0.089000), ('London', 'United Kingdom', 8, 'Marylebone', 51.520000, -0.152000);
+INSERT INTO tmp_area VALUES ('Rome', 'Italy', 0, 'Centro Storico', 41.898600, 12.476800), ('Rome', 'Italy', 1, 'Trastevere', 41.889000, 12.470000), ('Rome', 'Italy', 2, 'Monti', 41.895000, 12.493000), ('Rome', 'Italy', 3, 'Prati', 41.907000, 12.462000), ('Rome', 'Italy', 4, 'Testaccio', 41.877000, 12.476000), ('Rome', 'Italy', 5, 'Spanish Steps', 41.906000, 12.482000), ('Rome', 'Italy', 6, 'Colosseo', 41.890200, 12.492200), ('Rome', 'Italy', 7, 'Termini', 41.901000, 12.501000);
+INSERT INTO tmp_area VALUES ('Barcelona', 'Spain', 0, 'Gothic Quarter', 41.383000, 2.176000), ('Barcelona', 'Spain', 1, 'El Born', 41.385000, 2.182000), ('Barcelona', 'Spain', 2, 'Eixample', 41.391000, 2.164000), ('Barcelona', 'Spain', 3, 'Gracia', 41.403000, 2.157000), ('Barcelona', 'Spain', 4, 'Barceloneta', 41.381000, 2.188000), ('Barcelona', 'Spain', 5, 'El Raval', 41.380000, 2.169000), ('Barcelona', 'Spain', 6, 'Sagrada Familia', 41.403600, 2.174400), ('Barcelona', 'Spain', 7, 'Poble Sec', 41.374000, 2.162000);
+INSERT INTO tmp_area VALUES ('Lisbon', 'Portugal', 0, 'Baixa', 38.711000, -9.137000), ('Lisbon', 'Portugal', 1, 'Chiado', 38.710600, -9.142000), ('Lisbon', 'Portugal', 2, 'Alfama', 38.712200, -9.130000), ('Lisbon', 'Portugal', 3, 'Bairro Alto', 38.713500, -9.146000), ('Lisbon', 'Portugal', 4, 'Belem', 38.697000, -9.206000), ('Lisbon', 'Portugal', 5, 'Principe Real', 38.717000, -9.149000), ('Lisbon', 'Portugal', 6, 'Avenida da Liberdade', 38.720000, -9.145000), ('Lisbon', 'Portugal', 7, 'Parque das Nacoes', 38.768000, -9.094000);
+INSERT INTO tmp_area VALUES ('Porto', 'Portugal', 0, 'Ribeira', 41.141000, -8.613000), ('Porto', 'Portugal', 1, 'Baixa', 41.147000, -8.611000), ('Porto', 'Portugal', 2, 'Cedofeita', 41.153000, -8.620000), ('Porto', 'Portugal', 3, 'Boavista', 41.158000, -8.629000), ('Porto', 'Portugal', 4, 'Foz do Douro', 41.153000, -8.670000), ('Porto', 'Portugal', 5, 'Bolhao', 41.149500, -8.606000), ('Porto', 'Portugal', 6, 'Vila Nova de Gaia', 41.137000, -8.613000);
+INSERT INTO tmp_area VALUES ('Tokyo', 'Japan', 0, 'Shinjuku', 35.693800, 139.703400), ('Tokyo', 'Japan', 1, 'Shibuya', 35.659500, 139.700500), ('Tokyo', 'Japan', 2, 'Ginza', 35.671700, 139.765000), ('Tokyo', 'Japan', 3, 'Asakusa', 35.714800, 139.796700), ('Tokyo', 'Japan', 4, 'Roppongi', 35.662800, 139.731000), ('Tokyo', 'Japan', 5, 'Ueno', 35.713800, 139.777300), ('Tokyo', 'Japan', 6, 'Harajuku', 35.670200, 139.702700), ('Tokyo', 'Japan', 7, 'Akihabara', 35.698400, 139.773100);
+
+-- Each attraction goes to area number (its rank in the city MOD number of areas),
+-- with a deterministic offset of up to ~150 m so pins in one area do not overlap.
+UPDATE attraction a
+JOIN (SELECT da.attraction_id, d.city, d.country,
+             ROW_NUMBER() OVER (PARTITION BY d.destination_id ORDER BY da.attraction_id) - 1 AS rn,
+             (SELECT COUNT(*) FROM tmp_area t WHERE t.city = d.city AND t.country = d.country) AS n
+      FROM destination_attraction da
+      JOIN destination d ON d.destination_id = da.destination_id) x ON x.attraction_id = a.attraction_id
+JOIN tmp_area t ON t.city = x.city AND t.country = x.country AND t.k = MOD(x.rn, x.n)
+SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5) * 0.0028, 6),
+    a.longitude = ROUND(t.lng + (MOD(a.attraction_id * 104729, 100) / 100 - 0.5) * 0.0028 / COS(RADIANS(t.lat)), 6),
+    a.address   = CONCAT(t.area, ', ', x.city, ', ', x.country);
+-- Places whose name mentions a neighbourhood ("Alfama Guided Tour") go there instead.
+UPDATE attraction a
+JOIN destination_attraction da ON da.attraction_id = a.attraction_id
+JOIN destination d ON d.destination_id = da.destination_id
+JOIN tmp_area t ON t.city = d.city AND t.country = d.country AND a.name LIKE CONCAT('%', t.area, '%')
+SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5) * 0.0028, 6),
+    a.longitude = ROUND(t.lng + (MOD(a.attraction_id * 104729, 100) / 100 - 0.5) * 0.0028 / COS(RADIANS(t.lat)), 6),
+    a.address   = CONCAT(t.area, ', ', d.city, ', ', d.country);
+UPDATE destination d SET d.map_detail = 'placed'
+WHERE EXISTS (SELECT 1 FROM tmp_area t WHERE t.city = d.city AND t.country = d.country);
+DROP TABLE tmp_area;
+
+-- ---------------------------------------------------------------------
 -- 3. Approximate positions for every other attraction: a deterministic
 --    scatter of up to ~2.5 km around its city centre.
 -- ---------------------------------------------------------------------

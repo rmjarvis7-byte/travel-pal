@@ -336,6 +336,7 @@ label.field > span .req { color: var(--coral); }
   place-items: center;
 }
 .city-dot.showcase { background: var(--teal); color: var(--ink); }
+.city-dot.placed { background: var(--ink); }
 .city-label {
   background: transparent;
   border: 0;

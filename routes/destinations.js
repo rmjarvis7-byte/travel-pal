@@ -12,7 +12,7 @@ router.get('/', wrap(async (req, res) => {
   const where = q ? 'WHERE d.city LIKE ? OR d.country LIKE ?' : '';
   const params = q ? [`%${q}%`, `%${q}%`] : [];
   const rows = await query(res.locals.sql, `
-    SELECT d.destination_id, d.city, d.country, d.latitude, d.longitude,
+    SELECT d.destination_id, d.city, d.country, d.latitude, d.longitude, d.map_detail,
            COUNT(da.attraction_id)          AS attractions,
            SUM(h.attraction_id IS NOT NULL) AS hotels,
            SUM(r.attraction_id IS NOT NULL) AS restaurants,
@@ -25,7 +25,7 @@ router.get('/', wrap(async (req, res) => {
     LEFT JOIN restaurant r ON r.attraction_id = da.attraction_id
     LEFT JOIN activity x   ON x.attraction_id = da.attraction_id
     ${where}
-    GROUP BY d.destination_id, d.city, d.country, d.latitude, d.longitude
+    GROUP BY d.destination_id, d.city, d.country, d.latitude, d.longitude, d.map_detail
     ORDER BY d.country, d.city`, params);
   send(res, rows.map((r) => ({ ...r, hotels: +r.hotels, restaurants: +r.restaurants, activities: +r.activities })));
 }));
@@ -34,7 +34,7 @@ router.get('/', wrap(async (req, res) => {
 router.get('/:id', wrap(async (req, res) => {
   const id = v.int(req.params.id, 'Destination id');
   const [d] = await query(res.locals.sql, `
-    SELECT d.destination_id, d.city, d.country, d.latitude, d.longitude,
+    SELECT d.destination_id, d.city, d.country, d.latitude, d.longitude, d.map_detail,
            COUNT(da.attraction_id)              AS attractions,
            SUM(h.attraction_id IS NOT NULL)     AS hotels,
            SUM(r.attraction_id IS NOT NULL)     AS restaurants,

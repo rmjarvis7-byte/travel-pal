@@ -9,6 +9,7 @@ import { createMap, pinIcon, cityIcon } from './map.js';
 import { placeForm, addToTrip, newTripForm, cityForm } from './dialogs.js';
 
 const isShowcase = (d) => d && d.city === 'London' && d.country === 'Canada';
+const isPlaced = (d) => d && d.map_detail === 'placed';
 
 const state = {
   map: null,
@@ -60,7 +61,7 @@ export function mountExplore(el) {
         .slice(0, 12);
     },
     render: (d) => `${ICON.pin}<div class="grow"><b>${esc(d.city)}</b> <span class="sub">${esc(d.country)}</span></div>
-      ${isShowcase(d) ? '<span class="showcase-badge">SHOWCASE</span>' : `<span class="sub">${d.attractions} places</span>`}`,
+      ${isShowcase(d) ? '<span class="showcase-badge">SHOWCASE</span>' : isPlaced(d) ? '<span class="tag teal">PLACED</span>' : `<span class="sub">${d.attractions} places</span>`}`,
     onSelect: (d) => { root.querySelector('#city-search').value = ''; openCity(d.destination_id); },
     emptyText: 'No city matches. You can add one from the world view.',
   });
@@ -97,7 +98,8 @@ function drawCities() {
 function renderWorldSidebar() {
   const side = root.querySelector('#side');
   const showcase = state.cities.find(isShowcase);
-  const popular = [...state.cities].sort((a, b) => b.trips - a.trips).slice(0, 8);
+  const popular = [...state.cities].sort((a, b) => b.trips - a.trips).slice(0, 6);
+  const placed = state.cities.filter((d) => isPlaced(d) && !isShowcase(d));
   const totals = state.cities.reduce((t, c) => ({ h: t.h + c.hotels, r: t.r + c.restaurants, a: t.a + c.activities }), { h: 0, r: 0, a: 0 });
   side.innerHTML = `
     <div class="pad">
@@ -118,6 +120,9 @@ function renderWorldSidebar() {
           </div>
         </div>
       </div>` : ''}
+      <h3 style="margin:20px 0 4px">Explore on real streets</h3>
+      <p class="muted small" style="margin:0 0 8px">Every place in these cities sits in a real neighbourhood.</p>
+      <div class="chips">${placed.map((d) => `<span class="chip" data-city="${d.destination_id}">${ICON.pin.replace('<svg', '<svg width="12" height="12"')}${esc(d.city)}</span>`).join('')}</div>
       <h3 style="margin:20px 0 8px">Most visited</h3>
     </div>
     ${popular.map((d) => `
@@ -142,11 +147,13 @@ async function openCity(id, focusId) {
   state.cityLayer.clearLayers();
   root.querySelector('#legend').classList.remove('hidden');
   const note = root.querySelector('#map-note');
-  note.classList.toggle('hidden', isShowcase(city));
-  note.textContent = 'Pins outside the showcase city are placed approximately near the city centre. Drag them with “Move pin” to fix one.';
+  note.classList.toggle('hidden', isPlaced(city));
+  note.textContent = 'Pins in this city are placed approximately near the centre (not on their real streets). Use “Move pin” to fix one, or try a city marked PLACED.';
   state.map.flyTo([city.latitude, city.longitude], 13, { duration: 0.8 });
   renderCitySidebar();
   await loadPlaces();
+  const b = state.placeLayer.getBounds();
+  if (!focusId && b.isValid()) state.map.flyToBounds(b.pad(0.12), { maxZoom: 15, duration: 0.6 });
   if (focusId) focusPlace(focusId);
   drawAreas();
 }
@@ -154,7 +161,7 @@ async function openCity(id, focusId) {
 // Neighbourhood names on the map (only meaningful where pins are hand-placed).
 async function drawAreas() {
   state.areaLayer.clearLayers();
-  if (!isShowcase(state.city)) return;
+  if (!isPlaced(state.city)) return;
   const areas = await get(`/api/destinations/${state.city.destination_id}/areas`).catch(() => []);
   for (const a of areas) {
     L.tooltip({ permanent: true, direction: 'center', className: 'area-label', interactive: false })
@@ -182,7 +189,7 @@ function renderCitySidebar() {
   const side = root.querySelector('#side');
   side.innerHTML = `
     <div class="city-hero">
-      <div class="row"><button class="back" id="back">← All cities</button><div class="spacer"></div>${isShowcase(c) ? '<span class="showcase-badge">★ SHOWCASE</span>' : ''}</div>
+      <div class="row"><button class="back" id="back">← All cities</button><div class="spacer"></div>${isShowcase(c) ? '<span class="showcase-badge">★ SHOWCASE</span>' : isPlaced(c) ? '<span class="showcase-badge" style="background:var(--teal);color:var(--ink)">REAL NEIGHBOURHOODS</span>' : '<span class="tag" style="background:rgba(255,255,255,.12);color:#cfe3ea">approximate pins</span>'}</div>
       <h1 style="margin-top:10px">${esc(c.city)}</h1>
       <div class="country">${esc(c.country)}</div>
       <div class="stats">

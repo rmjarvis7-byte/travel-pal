@@ -1,10 +1,22 @@
-// Leaflet helpers: base map with OpenStreetMap tiles, an offline fallback
+// Leaflet helpers: street maps (CARTO Voyager, OpenStreetMap, light, satellite), an offline fallback
 // (country outlines drawn from world-atlas when tiles cannot load, e.g. in a
 // lab with no internet), and coloured pins for each attraction type.
 import { ICON, TYPE_COLOR } from './ui.js';
 
-const OSM = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+// Free street-map styles. All need internet; the app falls back to an offline
+// outline map when none can load. Attribution is required by each provider.
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const CARTO_ATTR = `${OSM_ATTR} &copy; <a href="https://carto.com/attributions">CARTO</a>`;
+export const BASEMAPS = {
+  'Streets (Voyager)': { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', attribution: CARTO_ATTR, subdomains: 'abcd', maxZoom: 20 },
+  'OpenStreetMap': { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_ATTR, maxZoom: 19 },
+  'Light': { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', attribution: CARTO_ATTR, subdomains: 'abcd', maxZoom: 20 },
+  'Satellite': { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', maxZoom: 19 },
+};
+const DEFAULT_BASEMAP = 'Streets (Voyager)';
+function savedBasemap() {
+  try { const v = localStorage.getItem('tp-basemap'); return BASEMAPS[v] ? v : DEFAULT_BASEMAP; } catch { return DEFAULT_BASEMAP; }
+}
 
 let worldCache = null;
 async function worldLayers() {
@@ -26,17 +38,34 @@ export function createMap(el, { center = [30, 0], zoom = 2, minZoom = 2 } = {}) 
   L.control.zoom({ position: 'topright' }).addTo(map);
   L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 
-  const tiles = L.tileLayer(OSM, { maxZoom: 19, attribution: OSM_ATTR, crossOrigin: true }).addTo(map);
+  // One tile layer per style, with a switcher (top right). The choice is remembered.
+  const layers = {};
+  for (const [name, b] of Object.entries(BASEMAPS)) {
+    layers[name] = L.tileLayer(b.url, { attribution: b.attribution, subdomains: b.subdomains || 'abc', maxZoom: b.maxZoom, detectRetina: false });
+  }
+  const start = savedBasemap();
+  layers[start].addTo(map);
+  map.setMaxZoom(BASEMAPS[start].maxZoom);
+  const switcher = L.control.layers(layers, null, { position: 'topright', collapsed: true }).addTo(map);
+  map.on('baselayerchange', (e) => {
+    try { localStorage.setItem('tp-basemap', e.name); } catch { /* private mode */ }
+    map.setMaxZoom(BASEMAPS[e.name].maxZoom);
+  });
+
+  // If no street tiles load at all (no internet, blocked network), switch to
+  // the offline outline map so the app still works.
   let loaded = 0;
   let failed = 0;
   let offline = false;
-  tiles.on('tileload', () => { loaded++; });
-  tiles.on('tileerror', async () => {
-    failed++;
-    if (offline || loaded > 0 || failed < 4) return;
+  Object.values(layers).forEach((t) => {
+    t.on('tileload', () => { loaded++; });
+    t.on('tileerror', () => { failed++; if (!offline && loaded === 0 && failed >= 4) goOffline(); });
+  });
+  async function goOffline() {
     offline = true;
+    Object.values(layers).forEach((t) => map.removeLayer(t));
+    map.removeControl(switcher);
     // No internet: draw land and borders ourselves so the map still makes sense.
-    map.removeLayer(tiles);
     el.classList.add('offline-map');
     el.style.background = '#cfe6ee';
     const w = await worldLayers();
@@ -73,7 +102,7 @@ export function createMap(el, { center = [30, 0], zoom = 2, minZoom = 2 } = {}) 
     new Grid({ pane: 'basemap', minZoom: 8 }).addTo(map);
     map.attributionControl.addAttribution('Offline outline: Natural Earth via world-atlas');
     map.fire('offlinebasemap');
-  });
+  }
   map.isOffline = () => offline;
   return map;
 }
@@ -111,6 +140,6 @@ export function cityIcon(d, showcase) {
     className: '',
     iconSize: [s, s],
     iconAnchor: [s / 2, s / 2],
-    html: `<div class="city-dot ${showcase ? 'showcase' : ''}" style="width:${s}px;height:${s}px">${d.attractions}</div>`,
+    html: `<div class="city-dot ${showcase ? 'showcase' : d.map_detail === 'placed' ? 'placed' : ''}" style="width:${s}px;height:${s}px">${d.attractions}</div>`,
   });
 }

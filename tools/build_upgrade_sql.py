@@ -257,6 +257,77 @@ for k in range(24):
 # Note: the last activity (Children's Museum) is deliberately never booked, so it
 # shows up as a "hidden gem" (rated well, never booked) on the Insights page.
 
+
+# More "placed" cities: every existing attraction is moved into one of the
+# city's real neighbourhoods (round robin, ~150 m jitter) and its address
+# area is renamed to match, so the map labels line up.
+PLACED = {
+    ("Toronto", "Canada"): [("Financial District", 43.6480, -79.3810), ("Entertainment District", 43.6455, -79.3900),
+        ("Kensington Market", 43.6545, -79.4005), ("Yorkville", 43.6710, -79.3930), ("Distillery District", 43.6503, -79.3596),
+        ("Queen West", 43.6470, -79.4090), ("St. Lawrence", 43.6487, -79.3716), ("Harbourfront", 43.6405, -79.3800)],
+    ("New York", "United States"): [("Midtown", 40.7549, -73.9840), ("SoHo", 40.7233, -74.0030), ("Greenwich Village", 40.7336, -74.0027),
+        ("Upper West Side", 40.7870, -73.9754), ("Lower East Side", 40.7150, -73.9843), ("Financial District", 40.7075, -74.0089),
+        ("Williamsburg", 40.7140, -73.9580), ("Chelsea", 40.7465, -74.0014)],
+    ("Paris", "France"): [("Le Marais", 48.8590, 2.3620), ("Latin Quarter", 48.8500, 2.3460), ("Saint-Germain", 48.8540, 2.3330),
+        ("Montmartre", 48.8867, 2.3431), ("Champs-Elysees", 48.8700, 2.3070), ("Opera", 48.8710, 2.3320),
+        ("Bastille", 48.8530, 2.3700), ("Champ de Mars", 48.8570, 2.3030)],
+    ("London", "United Kingdom"): [("Covent Garden", 51.5117, -0.1240), ("Soho", 51.5136, -0.1365), ("South Bank", 51.5040, -0.1130),
+        ("Westminster", 51.4995, -0.1340), ("Shoreditch", 51.5260, -0.0790), ("Kensington", 51.4990, -0.1930),
+        ("Camden", 51.5390, -0.1426), ("City of London", 51.5136, -0.0890), ("Marylebone", 51.5200, -0.1520)],
+    ("Rome", "Italy"): [("Centro Storico", 41.8986, 12.4768), ("Trastevere", 41.8890, 12.4700), ("Monti", 41.8950, 12.4930),
+        ("Prati", 41.9070, 12.4620), ("Testaccio", 41.8770, 12.4760), ("Spanish Steps", 41.9060, 12.4820),
+        ("Colosseo", 41.8902, 12.4922), ("Termini", 41.9010, 12.5010)],
+    ("Barcelona", "Spain"): [("Gothic Quarter", 41.3830, 2.1760), ("El Born", 41.3850, 2.1820), ("Eixample", 41.3910, 2.1640),
+        ("Gracia", 41.4030, 2.1570), ("Barceloneta", 41.3810, 2.1880), ("El Raval", 41.3800, 2.1690),
+        ("Sagrada Familia", 41.4036, 2.1744), ("Poble Sec", 41.3740, 2.1620)],
+    ("Lisbon", "Portugal"): [("Baixa", 38.7110, -9.1370), ("Chiado", 38.7106, -9.1420), ("Alfama", 38.7122, -9.1300),
+        ("Bairro Alto", 38.7135, -9.1460), ("Belem", 38.6970, -9.2060), ("Principe Real", 38.7170, -9.1490),
+        ("Avenida da Liberdade", 38.7200, -9.1450), ("Parque das Nacoes", 38.7680, -9.0940)],
+    ("Porto", "Portugal"): [("Ribeira", 41.1410, -8.6130), ("Baixa", 41.1470, -8.6110), ("Cedofeita", 41.1530, -8.6200),
+        ("Boavista", 41.1580, -8.6290), ("Foz do Douro", 41.1530, -8.6700), ("Bolhao", 41.1495, -8.6060),
+        ("Vila Nova de Gaia", 41.1370, -8.6130)],
+    ("Tokyo", "Japan"): [("Shinjuku", 35.6938, 139.7034), ("Shibuya", 35.6595, 139.7005), ("Ginza", 35.6717, 139.7650),
+        ("Asakusa", 35.7148, 139.7967), ("Roppongi", 35.6628, 139.7310), ("Ueno", 35.7138, 139.7773),
+        ("Harajuku", 35.6702, 139.7027), ("Akihabara", 35.6984, 139.7731)],
+}
+
+w("""
+-- ---------------------------------------------------------------------
+-- 2b. Nine more cities with real neighbourhood placement
+-- ---------------------------------------------------------------------
+ALTER TABLE destination
+    ADD COLUMN map_detail ENUM('approximate', 'placed') NOT NULL DEFAULT 'approximate';
+UPDATE destination SET map_detail = 'placed' WHERE destination_id = @lon;
+DROP TABLE IF EXISTS tmp_area;
+CREATE TABLE tmp_area (city VARCHAR(100), country VARCHAR(100), k INT, area VARCHAR(100),
+                                 lat DECIMAL(8,6), lng DECIMAL(9,6));""")
+for (city, country), areas in PLACED.items():
+    vals = ", ".join(f"({q(city)}, {q(country)}, {k}, {q(a)}, {lat:.6f}, {lng:.6f})" for k, (a, lat, lng) in enumerate(areas))
+    w(f"INSERT INTO tmp_area VALUES {vals};")
+w("""
+-- Each attraction goes to area number (its rank in the city MOD number of areas),
+-- with a deterministic offset of up to ~150 m so pins in one area do not overlap.
+UPDATE attraction a
+JOIN (SELECT da.attraction_id, d.city, d.country,
+             ROW_NUMBER() OVER (PARTITION BY d.destination_id ORDER BY da.attraction_id) - 1 AS rn,
+             (SELECT COUNT(*) FROM tmp_area t WHERE t.city = d.city AND t.country = d.country) AS n
+      FROM destination_attraction da
+      JOIN destination d ON d.destination_id = da.destination_id) x ON x.attraction_id = a.attraction_id
+JOIN tmp_area t ON t.city = x.city AND t.country = x.country AND t.k = MOD(x.rn, x.n)
+SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5) * 0.0028, 6),
+    a.longitude = ROUND(t.lng + (MOD(a.attraction_id * 104729, 100) / 100 - 0.5) * 0.0028 / COS(RADIANS(t.lat)), 6),
+    a.address   = CONCAT(t.area, ', ', x.city, ', ', x.country);
+-- Places whose name mentions a neighbourhood ("Alfama Guided Tour") go there instead.
+UPDATE attraction a
+JOIN destination_attraction da ON da.attraction_id = a.attraction_id
+JOIN destination d ON d.destination_id = da.destination_id
+JOIN tmp_area t ON t.city = d.city AND t.country = d.country AND a.name LIKE CONCAT('%', t.area, '%')
+SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5) * 0.0028, 6),
+    a.longitude = ROUND(t.lng + (MOD(a.attraction_id * 104729, 100) / 100 - 0.5) * 0.0028 / COS(RADIANS(t.lat)), 6),
+    a.address   = CONCAT(t.area, ', ', d.city, ', ', d.country);
+UPDATE destination d SET d.map_detail = 'placed'
+WHERE EXISTS (SELECT 1 FROM tmp_area t WHERE t.city = d.city AND t.country = d.country);
+DROP TABLE tmp_area;""")
 w("""
 -- ---------------------------------------------------------------------
 -- 3. Approximate positions for every other attraction: a deterministic
