@@ -17,6 +17,10 @@ const FEATURES = [
     how: 'Insights: change the country filter, then raise hotel prices in one country by 10% and see the average move.' },
   { n: 7, name: 'Manage travellers', kind: 'INSERT · UPDATE · DELETE', go: '#/travellers', sql: 'UNIQUE email (friendly duplicate message), CHECK on email shape, DELETE cascades to the traveller’s trips.',
     how: 'Add a traveller, then try the same email again.' },
+  { n: 8, name: 'What’s nearby', kind: 'Query', go: '#/explore/91', sql: 'Haversine distance computed in SQL from attraction.latitude/longitude, limited to the same city, ORDER BY distance LIMIT 5.',
+    how: 'Open any pin in London, Ontario: the popup lists the 5 closest places with walking times and draws lines to them.' },
+  { n: 9, name: 'Day-by-day plan with routes', kind: 'Query + INSERT', go: '#/trips/3002', sql: 'Bookings grouped by calendar day; every day of each stop is listed. “Plan this day” inserts into trip_attraction with that date filled in, still checked by the stay trigger.',
+    how: 'Open the Southwestern Ontario Loop, click a day to draw its route, then press Plan this day on a free day in Toronto.' },
 ];
 
 export function mountGuide(el) {

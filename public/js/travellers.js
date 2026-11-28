@@ -1,5 +1,5 @@
 // Travellers page: search, add, edit and remove app users.
-import { get, del, esc, toast, ICON, plural, fmtDate, confirmBox, avatar } from './ui.js';
+import { get, del, esc, toast, ICON, plural, fmtDate, confirmBox, avatar, emptyState } from './ui.js';
 import { travellerForm, newTripForm } from './dialogs.js';
 
 let root;
@@ -25,6 +25,7 @@ async function load() {
   const rows = await get(`/api/users?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`).catch((e) => { toast(e.message, 'err'); return []; });
   root.querySelector('#user-table').innerHTML = `
     <p class="muted small">${q ? `${plural(rows.length, 'match')}${rows.length === 50 ? ' (first 50)' : ''}` : 'Newest 50 travellers. Search to find anyone.'}</p>
+    ${!rows.length ? emptyState({ title: q ? `No travellers match “${q}”` : 'No travellers yet', text: 'Try part of a name or email, or a traveller ID.', action: 'Clear search', actionId: 'user-clear' }) : `
     <table class="tbl"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th class="num">Trips</th><th class="num">Upcoming</th><th>Last trip ends</th><th></th></tr></thead><tbody>
     ${rows.map((u) => `<tr>
       <td class="muted">${u.user_id}</td><td><span class="who">${avatar(u.name)}<b>${esc(u.name)}</b></span></td><td>${esc(u.email)}</td>
@@ -34,7 +35,8 @@ async function load() {
         <button class="btn sm teal" data-plan="${u.user_id}">${ICON.trip} Plan trip</button>
         <button class="btn sm ghost" data-edit="${u.user_id}" title="Edit">${ICON.edit}</button>
         <button class="btn sm ghost danger" data-del="${u.user_id}" title="Remove">${ICON.trash}</button></td></tr>`).join('')}
-    </tbody></table>`;
+    </tbody></table>`}`;
+  root.querySelector('#user-clear')?.addEventListener('click', () => { q = ''; root.querySelector('#user-q').value = ''; load(); });
   const find = (id) => rows.find((u) => u.user_id === Number(id));
   root.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', () =>
     newTripForm({ user: find(b.dataset.plan), onSaved: (t) => (location.hash = `#/trips/${t.trip_id}`) })));

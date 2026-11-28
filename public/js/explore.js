@@ -3,7 +3,7 @@
 // places; book any place onto a trip.
 import {
   get, del, patch, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, priceLabel, subLabel,
-  confirmBox, plural, typeahead, fmtRange, skeleton,
+  confirmBox, plural, typeahead, fmtRange, skeleton, emptyState,
 } from './ui.js';
 import { createMap, pinIcon, cityIcon } from './map.js';
 import { placeForm, addToTrip, newTripForm, cityForm } from './dialogs.js';
@@ -88,7 +88,13 @@ export function showExplore(params = []) {
 }
 
 async function loadCities() {
-  state.cities = await get('/api/destinations');
+  try {
+    state.cities = await get('/api/destinations');
+  } catch (e) {
+    root.querySelector('#side').innerHTML = emptyState({ title: 'No cities to show', text: esc(e.message), action: 'Try again', actionId: 'cities-retry', pad: 60 });
+    root.querySelector('#cities-retry').addEventListener('click', loadCities);
+    return;
+  }
   drawCities();
   if (!state.city) renderWorldSidebar();
 }
@@ -151,7 +157,12 @@ function renderWorldSidebar() {
 async function openCity(id, focusId) {
   setMode(null);
   const city = await get(`/api/destinations/${id}`).catch((e) => { toast(e.message, 'err'); return null; });
-  if (!city) return;
+  if (!city) {
+    // Unknown city in the link: fall back to the world view instead of a stale city.
+    if (state.city) closeCity();
+    if (location.hash !== '#/explore') history.replaceState(null, '', '#/explore');
+    return;
+  }
   state.city = city;
   state.cityLayer.clearLayers();
   root.querySelector('#legend').classList.remove('hidden');

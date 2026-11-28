@@ -2,7 +2,7 @@
 // and every edit (reschedule, stops, bookings, cancel).
 import {
   get, del, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, subLabel, confirmBox, plural,
-  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays,
+  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays, emptyState,
 } from './ui.js';
 import { createMap, pinIcon, stopIcon } from './map.js';
 import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
@@ -112,7 +112,11 @@ function renderList() {
       <div class="list-label"><span>★ Demo trips</span><a href="#/trips?user=${DEMO_USER}">all of Alex's trips</a></div>
       ${demoTrips.map((t) => tripItem(t, 'demo')).join('')}
       <div class="list-label"><span>${state.when === 'all' ? 'All trips' : state.when === 'past' ? 'Past trips' : 'Upcoming trips'}</span></div>` : '')
-    + (rest.length ? rest.map((t) => tripItem(t)).join('') : '<div class="empty">No trips match.</div>');
+    + (rest.length ? rest.map((t) => tripItem(t)).join('') : emptyState({
+      title: state.q ? `No trips match “${state.q}”` : 'No trips here',
+      text: state.q ? 'Search by trip name, traveller or city.' : state.when === 'upcoming' ? 'Try Past or All.' : '',
+      action: state.q ? 'Clear search' : '', actionId: 'trip-clear', pad: 30 }));
+  box.querySelector('#trip-clear')?.addEventListener('click', () => { state.q = ''; root.querySelector('#trip-q').value = ''; loadList(); });
   box.querySelectorAll('[data-id]').forEach((el) => el.addEventListener('click', () => (location.hash = `#/trips/${el.dataset.id}`)));
 }
 
@@ -130,7 +134,7 @@ async function openTrip(id) {
     renderTrip();
     renderList();
   } catch (e) {
-    detail.innerHTML = `<div class="empty"><h2>Trip not found</h2><p>${esc(e.message)}</p></div>`;
+    detail.innerHTML = emptyState({ title: 'Trip not found', text: `Trip #${id} may have been cancelled. Pick another trip on the left.`, pad: 120 });
     state.trip = null;
   }
 }

@@ -484,6 +484,25 @@ SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5)
 UPDATE destination d SET d.map_detail = 'placed'
 WHERE EXISTS (SELECT 1 FROM tmp_area t WHERE t.city = d.city AND t.country = d.country);
 DROP TABLE tmp_area;
+-- Local names in the placed cities: "The Carlton Hotel - Paris" becomes
+-- "The Carlton Hotel Bastille", and "Art and Architecture Walk - Paris" becomes
+-- "Bastille Art and Architecture Walk" (skipped when the name already has the area).
+UPDATE attraction a
+JOIN destination_attraction da ON da.attraction_id = a.attraction_id
+JOIN destination d ON d.destination_id = da.destination_id
+JOIN hotel h ON h.attraction_id = a.attraction_id
+SET a.name = CONCAT(REPLACE(a.name, CONCAT(' - ', d.city), ''), ' ', SUBSTRING_INDEX(a.address, ',', 1))
+WHERE d.map_detail = 'placed' AND NOT (d.city = 'London' AND d.country = 'Canada')
+  AND a.name LIKE CONCAT('% - ', d.city);
+UPDATE attraction a
+JOIN destination_attraction da ON da.attraction_id = a.attraction_id
+JOIN destination d ON d.destination_id = da.destination_id
+JOIN activity x ON x.attraction_id = a.attraction_id
+SET a.name = IF(a.name LIKE CONCAT('%', SUBSTRING_INDEX(a.address, ',', 1), '%'),
+                REPLACE(a.name, CONCAT(' - ', d.city), ''),
+                CONCAT(SUBSTRING_INDEX(a.address, ',', 1), ' ', REPLACE(a.name, CONCAT(' - ', d.city), '')))
+WHERE d.map_detail = 'placed' AND NOT (d.city = 'London' AND d.country = 'Canada')
+  AND a.name LIKE CONCAT('% - ', d.city);
 
 -- ---------------------------------------------------------------------
 -- 3. Approximate positions for every other attraction: a deterministic

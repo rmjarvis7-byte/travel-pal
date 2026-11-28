@@ -1,5 +1,5 @@
 // Entry point: hash router + header status + SQL console wiring.
-import { get, sqlConsole } from './ui.js';
+import { get, sqlConsole, esc } from './ui.js';
 import { mountExplore, showExplore } from './explore.js';
 import { mountTrips, showTrips } from './trips.js';
 import { mountInsights, showInsights } from './insights.js';
@@ -35,13 +35,39 @@ document.getElementById('sql-close').addEventListener('click', () => sqlConsole.
 document.getElementById('sql-clear').addEventListener('click', () => { sqlConsole.entries = []; sqlConsole.render(); });
 sqlConsole.render();
 
-fetch('/api/health').then((r) => r.json()).then((h) => {
+// Header status, plus a banner with setup help when the database is unreachable.
+async function checkHealth(retry = false) {
+  let h;
+  try { h = await (await fetch('/api/health')).json(); } catch { h = { ok: false, error: 'The Travel Pal server is not running. Start it with npm start.' }; }
   document.getElementById('db-dot').className = `dot ${h.ok ? 'ok' : 'bad'}`;
   document.getElementById('db-label').textContent = h.ok ? `MySQL ${h.data.version.split('-')[0]} · ${h.data.db}` : 'Database offline';
-}).catch(() => {
-  document.getElementById('db-dot').className = 'dot bad';
-  document.getElementById('db-label').textContent = 'Server offline';
-});
+  let bar = document.getElementById('offline-bar');
+  if (h.ok) {
+    document.body.classList.remove('offline');
+    if (bar) { bar.remove(); if (retry) location.reload(); }
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'offline-bar';
+    bar.className = 'offline-bar';
+    document.querySelector('.topbar').after(bar);
+  }
+  document.body.classList.add('offline');
+  bar.innerHTML = `<b>Can't reach the database.</b>
+    <span>${offlineHint(h.error || '')}</span>
+    <button class="btn sm" id="offline-retry">Try again</button>`;
+  bar.querySelector('#offline-retry').addEventListener('click', () => checkHealth(true));
+}
+checkHealth();
+
+function offlineHint(err) {
+  if (/server is not running/.test(err)) return esc(err);
+  if (/Access denied/i.test(err)) return 'MySQL refused the login. Check <code>DB_USER</code> and <code>DB_PASSWORD</code> in <code>.env</code>, then restart with <code>npm start</code>.';
+  if (/Unknown database/i.test(err)) return 'MySQL is running but has no <code>travel_pal</code> database yet. Run <code>npm run setup-db</code>.';
+  if (/ECONNREFUSED|connect/i.test(err)) return 'MySQL is not answering. Start the MySQL80 service (Windows: Services app), then try again.';
+  return `Check that MySQL 8.0 is running and the values in <code>.env</code> are right. (${esc(err)})`;
+}
 
 route();
 

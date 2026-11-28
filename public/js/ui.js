@@ -350,3 +350,11 @@ export function avatar(name = '') {
   const hues = ['#14b8a6', '#f2644c', '#5b5bd6', '#d97706', '#2b9348', '#0284c7', '#c026d3', '#0b3b4f'];
   return `<span class="avatar" style="background:${hues[h % hues.length]}">${esc(ini)}</span>`;
 }
+
+/** Friendly empty or error panel: logo mark, title, line of help, optional action button. */
+export function emptyState({ title, text = '', action = '', actionId = '', pad = 40 }) {
+  return `<div class="empty-state" style="padding:${pad}px 20px">
+    <img src="/brand/logo-mark.svg" alt="">
+    <h3>${esc(title)}</h3>${text ? `<p>${text}</p>` : ''}
+    ${action ? `<button class="btn sm" id="${actionId}">${action}</button>` : ''}</div>`;
+}

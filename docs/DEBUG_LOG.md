@@ -27,6 +27,10 @@ Rounds 1 to 3 were critical reviews against the rubric and as a first-time user.
 | 20 | Round 4 | Toasts covered the map's zoom buttons | Toasts were top right | Moved to the bottom centre |
 | 21 | Round 5, first-time user | A trip's plan jumped from "Day 5" back to nothing for Toronto, so free days were invisible | Only days with bookings got a heading | Every day of each stop is listed; empty days say "free day" with a **Plan this day** button that pre-fills that date |
 | 22 | Round 5 | Average ratings showed as "4" next to "4.12" | Whole-number averages lost their decimals | Always two decimals |
+| 23 | Round 6, MySQL stopped | Explore crashed with a blank sidebar and every page only showed toasts | The city list load had no error handling and nothing explained the cause | Red banner under the header that names the likely fix (service stopped, wrong password, missing database) with **Try again**; Explore shows a retry panel |
+| 24 | Round 6 | A link to a city that no longer exists left the previous city open | `openCity` returned early on a 404 | Falls back to the world view |
+| 25 | Round 6, empty states | "No trips match." and an empty travellers table gave no next step | Plain text placeholders | Shared empty-state panel with a **Clear search** button |
+| 26 | Round 6, data realism | Placed cities had names like "The Carlton Hotel - Paris" | Generic generated names with a city suffix | Hotels and activities in placed cities take their neighbourhood instead ("The Carlton Hotel Bastille", "Bastille Art and Architecture Walk") |
 
 Error paths covered by `npm test` (47 checks): duplicate email, bad email, empty name, hotel price 0,
 rating 6, latitude 95, trip with no stops, end before start, booking outside the stay (trigger),
