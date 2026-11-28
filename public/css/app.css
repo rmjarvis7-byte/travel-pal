@@ -705,3 +705,10 @@ a.btn, a.btn:hover { text-decoration: none; }
 .sql-st pre { white-space: pre-wrap; }
 .sql-copy { position: absolute; top: 4px; right: 4px; opacity: 0; transition: opacity .15s; background: rgba(255,255,255,.1); color: #cfe3ea; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; font: 600 11px Inter, sans-serif; padding: 3px 8px; cursor: pointer; }
 .sql-st:hover .sql-copy, .sql-copy:focus { opacity: 1; }
+@media (max-width: 820px) {
+  #user-table, .card-b { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #user-table .tbl th:nth-child(1), #user-table .tbl td:nth-child(1), #user-table .tbl th:nth-child(5), #user-table .tbl td:nth-child(5), #user-table .tbl th:nth-child(6), #user-table .tbl td:nth-child(6) { display: none; }
+  #user-table .tbl th:nth-child(3), #user-table .tbl td:nth-child(3) { display: none; }
+  #user-table [data-plan] { font-size: 0; padding: 6px 8px; }
+  #user-table [data-plan] svg { font-size: 14px; }
+}
