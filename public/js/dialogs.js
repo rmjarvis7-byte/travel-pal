@@ -141,13 +141,17 @@ export function bookingForm({ trip, place, booking, day = null, onSaved }) {
 
 /** From the map: choose one of the trips that stops in this city, then book. */
 export async function addToTrip(place, { onSaved } = {}) {
-  const trips = await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming`);
+  // The showcase traveller's trips come first so the demo flow is one click away.
+  const demoFirst = (items) => [...items].sort((a, b) => (b.user_id === 2001) - (a.user_id === 2001));
+  const trips = demoFirst(await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming`));
+  let q = '';
   const list = (items) => items.length
     ? items.map((t) => `<div class="trip-item" data-id="${t.trip_id}" style="border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
         <div class="row"><div class="grow"><div class="t">${esc(t.trip_name)}</div>
         <div class="r">${esc(t.route || '')}</div><div class="m">${esc(t.traveller)} · ${fmtRange(t.start_date, t.end_date)}</div></div>
         <span class="tag">${plural(t.bookings, 'booking')}</span></div></div>`).join('')
-    : `<div class="empty">No upcoming trips stop in ${esc(place.city)} yet.</div>`;
+    : `<div class="empty">${q ? `No upcoming trips in ${esc(place.city)} match “${esc(q)}”.` : `No upcoming trips stop in ${esc(place.city)} yet.`}
+        <div class="muted small" style="margin-top:6px">Use <b>New trip to ${esc(place.city)}</b> to start one.</div></div>`;
   const m = modal({
     title: `Add ${place.name} to a trip`,
     icon: placeIcon(place.type, 32),
@@ -160,9 +164,9 @@ export async function addToTrip(place, { onSaved } = {}) {
   });
   const box = m.root.querySelector('[data-list]');
   m.root.querySelector('[data-q]').addEventListener('input', async (e) => {
-    const q = e.target.value.trim();
+    q = e.target.value.trim();
     const res = await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming${q ? `&q=${encodeURIComponent(q)}` : ''}`);
-    box.innerHTML = list(res);
+    box.innerHTML = list(demoFirst(res));
   });
   box.addEventListener('click', async (e) => {
     const el = e.target.closest('[data-id]');

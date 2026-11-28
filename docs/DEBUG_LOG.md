@@ -31,6 +31,8 @@ Rounds 1 to 3 were critical reviews against the rubric and as a first-time user.
 | 24 | Round 6 | A link to a city that no longer exists left the previous city open | `openCity` returned early on a 404 | Falls back to the world view |
 | 25 | Round 6, empty states | "No trips match." and an empty travellers table gave no next step | Plain text placeholders | Shared empty-state panel with a **Clear search** button |
 | 26 | Round 6, data realism | Placed cities had names like "The Carlton Hotel - Paris" | Generic generated names with a city suffix | Hotels and activities in placed cities take their neighbourhood instead ("The Carlton Hotel Bastille", "Bastille Art and Architecture Walk") |
+| 27 | Round 6, phone layout | The travellers table hid its buttons off the right edge on phones | Seven columns in 390 px | ID, email and date columns hidden on phones, Plan trip shrinks to its icon |
+| 28 | Round 6, first-time user | "Add to trip" listed strangers' trips first and said "no trips stop here" when a filter simply matched nothing | Date order only; one empty message for both cases | Demo trips listed first; separate "no trips match" message |
 
 Error paths covered by `npm test` (47 checks): duplicate email, bad email, empty name, hotel price 0,
 rating 6, latitude 95, trip with no stops, end before start, booking outside the stay (trigger),
