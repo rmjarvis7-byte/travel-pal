@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64" role="img" aria-label="Travel Pal">
+  <path d="M32 3C18.7 3 8 13.5 8 26.5 8 44 32 61 32 61s24-17 24-34.5C56 13.5 45.3 3 32 3z" fill="#14B8A6"/>
+  <circle cx="32" cy="26.5" r="15" fill="#0B3B4F"/>
+  <path d="M32 13.5l3.6 9.4 9.4 3.6-9.4 3.6L32 39.5l-3.6-9.4-9.4-3.6 9.4-3.6z" fill="#FFFDF8"/>
+  <path d="M32 13.5l3.6 9.4L32 26.5l-3.6-3.6z" fill="#F2644C"/>
+  <circle cx="32" cy="26.5" r="2.2" fill="#0B3B4F"/>
+  <text x="68" y="42" font-family="'Fraunces', Georgia, serif" font-size="32" font-weight="700" fill="#FFFDF8" letter-spacing="-0.5">Travel<tspan fill="#FF8A73">Pal</tspan></text>
+</svg>

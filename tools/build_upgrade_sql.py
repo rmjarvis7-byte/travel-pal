@@ -1,0 +1,319 @@
+"""Generates sql/a4_upgrade.sql.
+
+Run:  python tools/build_upgrade_sql.py
+The output is plain SQL, committed to the repo, so nobody needs Python to set up the app.
+
+What the upgrade does (all idempotent-safe on a fresh A3 database):
+  1. Adds attraction.latitude / attraction.longitude (nullable, range-checked) so every
+     hotel, restaurant and activity can be pinned on the map.
+  2. Adds the showcase city London, Ontario (home of Western University) with a full,
+     hand-placed set of hotels, restaurants and activities, a demo traveller and trips.
+  3. Gives every other attraction an approximate map position near its city centre.
+  4. Adds a trigger so a trip's dates can never be changed to exclude one of its stops.
+  5. (Re)creates the destination_traffic view used by the Insights page.
+
+Names of hotels and restaurants are fictional, like the rest of the A3 data set.
+Activities use public landmarks (parks, museums); prices are synthetic.
+"""
+import os
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "sql", "a4_upgrade.sql")
+
+def q(s):
+    return "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
+
+# (name, area, lat, lng, rating, room_type, price, description)
+HOTELS = [
+    ("The Forks Riverside Hotel", "Downtown", 42.98530, -81.25390, "4", "Standard King", 189.00,
+     "A full-service hotel steps from the Forks of the Thames, with Wi-Fi, an on-site bistro and river-view rooms."),
+    ("Richmond Row Boutique Inn", "Richmond Row", 42.99180, -81.25180, "5", "Deluxe Queen", 239.00,
+     "A twelve-room boutique inn above the shops of Richmond Row. Breakfast and evening wine hour included."),
+    ("Covent Garden Suites", "Downtown", 42.98290, -81.24900, "4", "One-Bedroom Suite", 265.00,
+     "Apartment-style suites beside the market, with kitchenettes and a rooftop terrace."),
+    ("Old East Lofts Hotel", "Old East Village", 42.98720, -81.22920, "4", "Standard Queen", 152.00,
+     "Converted warehouse lofts in the Old East Village arts district, near the Western Fair farmers' market."),
+    ("Mustang Campus Inn", "Western University", 43.00450, -81.26950, "3", "Two Queen Beds", 139.00,
+     "A practical hotel a short walk from Western's main gates. Popular with visiting families on move-in weekend."),
+    ("Wortley Village Guesthouse", "Wortley Village", 42.97150, -81.25230, "5", "Standard Double", 175.00,
+     "A restored 1890s home with five rooms on a leafy street in Wortley Village. Homemade breakfast."),
+    ("Masonville Park Hotel", "Masonville", 43.02470, -81.27760, "3", "Two Double Beds", 129.00,
+     "A select-service hotel near Masonville Place with free parking and an indoor pool."),
+    ("Springbank Lodge", "Byron", 42.96010, -81.31220, "4", "Junior Suite", 198.00,
+     "A quiet lodge on the edge of Springbank Park with trail access from the back door."),
+    ("Wellington Gateway Hotel", "South London", 42.93010, -81.22850, "3", "Standard Twin", 119.00,
+     "A budget-friendly hotel by Highway 401, ideal for road trips through Southwestern Ontario."),
+    ("Victoria Park Grand", "Downtown", 42.98980, -81.24620, "5", "Deluxe King", 312.00,
+     "London's grandest hotel, overlooking Victoria Park, with a spa, fine dining and concierge service."),
+    ("Airport Skyline Hotel", "Airport", 43.02960, -81.15950, "3", "Standard Queen", 134.00,
+     "A modern hotel two minutes from London International Airport, with a 24-hour shuttle."),
+]
+
+# (name, area, lat, lng, rating, cuisine, type, description)
+RESTAURANTS = [
+    ("Market Lane Bakery", "Downtown", 42.98320, -81.25020, "5", "Canadian", "Bakery",
+     "Sourdough, butter tarts and coffee inside the market hall. Get there before the morning rush."),
+    ("Thames Table", "Downtown", 42.98470, -81.25290, "5", "Contemporary Canadian", "Fine Dining",
+     "A seasonal tasting menu built around Ontario farms, with a wine list from Niagara and Prince Edward County."),
+    ("Richmond Row Ramen", "Richmond Row", 42.99350, -81.25210, "4", "Japanese", "Casual Dining",
+     "Rich tonkotsu and miso ramen, open late for the post-concert crowd."),
+    ("The Purple Pony Pub", "Western University", 43.00560, -81.27220, "4", "British", "Pub",
+     "A student-favourite pub with wings, trivia nights and every Mustangs game on screen."),
+    ("Dundas Street Trattoria", "Downtown", 42.98390, -81.24660, "4", "Italian", "Casual Dining",
+     "Hand-rolled pasta and wood-fired pizza in a room lined with old London photographs."),
+    ("Old East Taqueria", "Old East Village", 42.98760, -81.22660, "4", "Mexican", "Casual Dining",
+     "Tacos al pastor and fresh horchata in the Old East Village."),
+    ("Wortley Village Bistro", "Wortley Village", 42.97060, -81.25110, "5", "French", "Bistro",
+     "A neighbourhood bistro with steak frites, a chalkboard menu and a patio under the maples."),
+    ("Forest City Curry House", "Downtown", 42.98200, -81.24560, "4", "Indian", "Casual Dining",
+     "Butter chicken, dosa and a lunch thali that feeds you for the day."),
+    ("Gibbons Park Cafe", "North London", 42.99930, -81.25710, "4", "International", "Cafe",
+     "A riverside cafe at the edge of Gibbons Park. Good espresso, better views."),
+    ("Masonville Dim Sum Palace", "Masonville", 43.02600, -81.28050, "4", "Cantonese", "Casual Dining",
+     "Weekend dim sum carts with har gow, siu mai and egg tarts."),
+    ("Ridout Street Steakhouse", "Downtown", 42.98420, -81.25480, "5", "Contemporary American", "Fine Dining",
+     "Dry-aged steaks in a restored 1840s brick building near the courthouse."),
+    ("Hyde Park Pho", "Hyde Park", 43.00860, -81.33850, "3", "Vietnamese", "Casual Dining",
+     "Quick, generous bowls of pho and banh mi on the west side."),
+    ("Byron Village Pizzeria", "Byron", 42.95080, -81.33010, "3", "Italian", "Casual Dining",
+     "A family pizzeria close to Springbank Park, ideal after a day on the trails."),
+    ("Western Fair Food Hall", "Old East Village", 42.98550, -81.22310, "4", "International", "Casual Dining",
+     "A Saturday market food hall with Ethiopian, Portuguese, Korean and Mennonite stalls under one roof."),
+    ("Talbot Street Sushi Bar", "Downtown", 42.98110, -81.25150, "4", "Japanese", "Casual Dining",
+     "Omakase counter and rolls a block from the arena. Book ahead on game nights."),
+]
+
+# (name, area, lat, lng, rating, price per person, duration hours, description)
+ACTIVITIES = [
+    ("Museum London Gallery Visit", "Downtown", 42.98390, -81.25570, "5", 0.00, 2.0,
+     "Regional art and history museum at the Forks of the Thames. Admission is by donation."),
+    ("Springbank Park Trail Walk", "Byron", 42.96150, -81.30200, "5", 0.00, 2.5,
+     "London's largest park: 140 hectares of riverside trails, gardens and picnic lawns."),
+    ("Storybook Gardens Family Day", "Byron", 42.96070, -81.30490, "4", 14.00, 3.0,
+     "A family adventure park in Springbank with play areas, a splash pad and winter skating trail."),
+    ("Thames Valley Parkway Bike Ride", "Downtown", 42.98100, -81.25850, "5", 25.00, 3.0,
+     "Guided ride on the 40 km riverside path that links London's parks. Bike rental included."),
+    ("Covent Garden Market Food Tour", "Downtown", 42.98310, -81.24980, "5", 55.00, 2.5,
+     "A guided tasting tour of the market's vendors, from cheese and charcuterie to local cider."),
+    ("Eldon House Heritage Tour", "Downtown", 42.98710, -81.25520, "4", 10.00, 1.5,
+     "Tour London's oldest surviving house, furnished as it was in the 1800s, with gardens over the river."),
+    ("Banting House Museum", "Downtown", 42.98960, -81.24240, "4", 15.00, 1.5,
+     "The house where Frederick Banting had the idea that led to insulin. A National Historic Site."),
+    ("Western University Campus Tour", "Western University", 43.00920, -81.27350, "4", 0.00, 1.5,
+     "Walk Western's gothic stone campus, from University College hill to the river."),
+    ("Fanshawe Pioneer Village", "East London", 43.03080, -81.18750, "4", 18.00, 3.0,
+     "A living-history village of 1800s buildings with costumed interpreters and blacksmith demos."),
+    ("Fanshawe Lake Kayak Rental", "East London", 43.04030, -81.18150, "4", 35.00, 2.0,
+     "Paddle the reservoir at Fanshawe Conservation Area. Rentals include a lifejacket and map."),
+    ("Victoria Park Winter Skate", "Downtown", 42.98920, -81.24800, "4", 0.00, 1.5,
+     "Free outdoor skating under the lights in Victoria Park, December to March."),
+    ("Sifton Bog Boardwalk", "West London", 42.97340, -81.32850, "4", 0.00, 1.0,
+     "A rare southern Ontario acid bog with a boardwalk through black spruce and pitcher plants."),
+    ("London Knights Hockey Game", "Downtown", 42.98170, -81.25210, "5", 45.00, 3.0,
+     "OHL hockey downtown, with one of the loudest junior-hockey crowds in Canada."),
+    ("Old East Village Mural Walk", "Old East Village", 42.98800, -81.22900, "3", 0.00, 1.0,
+     "A self-guided walk past twenty-plus murals along Dundas Street East."),
+    ("Children's Museum Discovery Day", "South London", 42.96890, -81.26350, "4", 12.00, 2.5,
+     "Hands-on exhibits for kids, from dinosaurs to space."),
+]
+
+DEMO_TRAVELLER = ("Alex Rivera", "alex.rivera@travelpal.example")
+
+lines = []
+w = lines.append
+
+w("""-- =====================================================================
+-- Travel Pal: Assignment 4 database upgrade
+-- Generated by tools/build_upgrade_sql.py (do not edit by hand).
+--
+-- Run AFTER the Assignment 3 scripts:
+--   task3.sql -> task4.sql -> SRC/load_data.sql -> sql/a4_upgrade.sql
+-- (or just import DUMP/travel_pal_a4_dump.sql, which already contains it)
+--
+-- 1. attraction.latitude / longitude, so every attraction has a map pin
+-- 2. Showcase city: London, Ontario, with hand-placed hotels, restaurants
+--    and activities, a demo traveller and demo trips
+-- 3. Approximate map positions for all other attractions
+-- 4. Trigger: a trip's dates cannot be changed to exclude one of its stops
+-- 5. destination_traffic view (trips per destination)
+-- =====================================================================
+USE travel_pal;
+
+-- ---------------------------------------------------------------------
+-- 1. Coordinates for attractions (same types as destination)
+-- ---------------------------------------------------------------------
+ALTER TABLE attraction
+    ADD COLUMN latitude  DECIMAL(8,6) NULL AFTER rating,
+    ADD COLUMN longitude DECIMAL(9,6) NULL AFTER latitude,
+    ADD CONSTRAINT chk_attraction_latitude  CHECK (latitude  BETWEEN -90  AND 90),
+    ADD CONSTRAINT chk_attraction_longitude CHECK (longitude BETWEEN -180 AND 180);
+
+START TRANSACTION;
+
+-- ---------------------------------------------------------------------
+-- 2. Showcase city: London, Ontario
+-- ---------------------------------------------------------------------
+INSERT INTO destination (city, country, latitude, longitude)
+VALUES ('London', 'Canada', 42.984900, -81.245300);
+SET @lon := LAST_INSERT_ID();
+""")
+
+def attraction(name, area, lat, lng, rating, desc):
+    addr = f"{area}, London, Ontario, Canada"
+    w(f"INSERT INTO attraction (name, address, description, rating, latitude, longitude) VALUES "
+      f"({q(name)}, {q(addr)}, {q(desc)}, {q(rating)}, {lat:.6f}, {lng:.6f});")
+    w("SET @a := LAST_INSERT_ID();")
+    w("INSERT INTO destination_attraction (destination_id, attraction_id) VALUES (@lon, @a);")
+
+w("-- Hotels")
+for i, (name, area, lat, lng, rating, room, price, desc) in enumerate(HOTELS):
+    attraction(name, area, lat, lng, rating, desc)
+    w(f"INSERT INTO hotel (room_type, price, attraction_id) VALUES ({q(room)}, {price:.2f}, @a);")
+    w(f"SET @h{i} := @a;")
+w("")
+w("-- Restaurants")
+for i, (name, area, lat, lng, rating, cuisine, rtype, desc) in enumerate(RESTAURANTS):
+    attraction(name, area, lat, lng, rating, desc)
+    w(f"INSERT INTO restaurant (cuisine, type, attraction_id) VALUES ({q(cuisine)}, {q(rtype)}, @a);")
+    w(f"SET @r{i} := @a;")
+w("")
+w("-- Activities")
+for i, (name, area, lat, lng, rating, price, dur, desc) in enumerate(ACTIVITIES):
+    attraction(name, area, lat, lng, rating, desc)
+    w(f"INSERT INTO activity (price, duration, attraction_id) VALUES ({price:.2f}, {dur:.1f}, @a);")
+    w(f"SET @x{i} := @a;")
+
+w(f"""
+-- Demo traveller and two complete trips
+INSERT INTO app_user (name, email) VALUES ({q(DEMO_TRAVELLER[0])}, {q(DEMO_TRAVELLER[1])});
+SET @alex := LAST_INSERT_ID();
+
+-- Trip A: Homecoming weekend, London only
+INSERT INTO trip (trip_name, start_date, end_date, user_id)
+VALUES ('Western Homecoming Weekend', '2027-10-15', '2027-10-18', @alex);
+SET @t1 := LAST_INSERT_ID();
+INSERT INTO trip_destination (arrival_date, departure_date, trip_id, destination_id)
+VALUES ('2027-10-15 15:00:00', '2027-10-18 11:00:00', @t1, @lon);
+INSERT INTO trip_attraction (`start`, `end`, no_people, attraction_id, trip_id) VALUES
+  ('2027-10-15 15:00:00', '2027-10-18 11:00:00', 2, @h1,  @t1),   -- Richmond Row Boutique Inn
+  ('2027-10-15 19:00:00', '2027-10-15 21:00:00', 2, @r1,  @t1),   -- Thames Table
+  ('2027-10-16 10:00:00', '2027-10-16 11:30:00', 2, @x7,  @t1),   -- Campus tour
+  ('2027-10-16 18:00:00', '2027-10-16 21:00:00', 2, @r3,  @t1),   -- Purple Pony Pub
+  ('2027-10-17 09:30:00', '2027-10-17 12:00:00', 2, @x4,  @t1),   -- Market food tour
+  ('2027-10-17 14:00:00', '2027-10-17 17:00:00', 2, @x3,  @t1),   -- Parkway bike ride
+  ('2027-10-17 19:00:00', '2027-10-17 22:00:00', 2, @x12, @t1);   -- Knights game
+
+-- Trip B: Southwestern Ontario loop, Toronto then London
+SET @tor := (SELECT destination_id FROM destination WHERE city = 'Toronto' AND country = 'Canada');
+INSERT INTO trip (trip_name, start_date, end_date, user_id)
+VALUES ('Southwestern Ontario Loop', '2027-06-04', '2027-06-10', @alex);
+SET @t2 := LAST_INSERT_ID();
+INSERT INTO trip_destination (arrival_date, departure_date, trip_id, destination_id) VALUES
+  ('2027-06-04 14:00:00', '2027-06-07 10:00:00', @t2, @tor),
+  ('2027-06-07 14:00:00', '2027-06-10 11:00:00', @t2, @lon);
+INSERT INTO trip_attraction (`start`, `end`, no_people, attraction_id, trip_id) VALUES
+  ('2027-06-07 15:00:00', '2027-06-10 11:00:00', 3, @h5,  @t2),   -- Wortley Village Guesthouse
+  ('2027-06-08 10:00:00', '2027-06-08 12:30:00', 3, @x1,  @t2),   -- Springbank trail walk
+  ('2027-06-08 13:00:00', '2027-06-08 16:00:00', 3, @x2,  @t2),   -- Storybook Gardens
+  ('2027-06-08 18:30:00', '2027-06-08 20:30:00', 3, @r6,  @t2),   -- Wortley Village Bistro
+  ('2027-06-09 10:00:00', '2027-06-09 13:00:00', 3, @x8,  @t2),   -- Pioneer Village
+  ('2027-06-09 14:00:00', '2027-06-09 16:00:00', 3, @x9,  @t2);   -- Kayak
+-- Toronto hotel for the first stop (first hotel listed in Toronto)
+INSERT INTO trip_attraction (`start`, `end`, no_people, attraction_id, trip_id)
+SELECT '2027-06-04 15:00:00', '2027-06-07 10:00:00', 3, MIN(h.attraction_id), @t2
+FROM hotel h JOIN destination_attraction da ON da.attraction_id = h.attraction_id
+WHERE da.destination_id = @tor;
+""")
+
+# Background traffic: 24 short London trips for existing travellers, so the
+# leaderboard and "hidden gems" queries have something to say about London.
+w("-- Background traffic: short London trips for 24 existing travellers")
+import datetime, random
+rng = random.Random(3309)
+base = datetime.date(2026, 1, 9)
+names = ["Weekend in the Forest City", "London Getaway", "Visiting Western", "Thames River Escape",
+         "Family Weekend in London", "London Food Weekend"]
+for k in range(24):
+    start = base + datetime.timedelta(days=rng.randrange(0, 680))
+    nights = rng.choice([2, 2, 3, 3, 4])
+    end = start + datetime.timedelta(days=nights)
+    people = rng.choice([1, 2, 2, 2, 3, 4])
+    w(f"INSERT INTO trip (trip_name, start_date, end_date, user_id) SELECT {q(rng.choice(names))}, "
+      f"'{start}', '{end}', (SELECT user_id FROM app_user ORDER BY user_id LIMIT 1 OFFSET {40 + k * 61});")
+    w("SET @t := LAST_INSERT_ID();")
+    w(f"INSERT INTO trip_destination (arrival_date, departure_date, trip_id, destination_id) VALUES "
+      f"('{start} 15:00:00', '{end} 11:00:00', @t, @lon);")
+    h = rng.randrange(len(HOTELS))
+    w(f"INSERT INTO trip_attraction (`start`, `end`, no_people, attraction_id, trip_id) VALUES "
+      f"('{start} 15:00:00', '{end} 11:00:00', {people}, @h{h}, @t);")
+    picks = rng.sample(range(len(RESTAURANTS)), 1) + rng.sample(range(len(ACTIVITIES) - 1), rng.choice([1, 2]))
+    day = start + datetime.timedelta(days=1)
+    r = picks[0]
+    w(f"INSERT INTO trip_attraction (`start`, `end`, no_people, attraction_id, trip_id) VALUES "
+      f"('{day} 19:00:00', '{day} 21:00:00', {people}, @r{r}, @t);")
+    for j, x in enumerate(picks[1:]):
+        hr = 10 + j * 4
+        w(f"INSERT INTO trip_attraction (`start`, `end`, no_people, attraction_id, trip_id) VALUES "
+          f"('{day} {hr:02d}:00:00', '{day} {hr + 2:02d}:00:00', {people}, @x{x}, @t);")
+# Note: the last activity (Children's Museum) is deliberately never booked, so it
+# shows up as a "hidden gem" (rated well, never booked) on the Insights page.
+
+w("""
+-- ---------------------------------------------------------------------
+-- 3. Approximate positions for every other attraction: a deterministic
+--    scatter of up to ~2.5 km around its city centre.
+-- ---------------------------------------------------------------------
+UPDATE attraction a
+JOIN destination_attraction da ON da.attraction_id = a.attraction_id
+JOIN destination d ON d.destination_id = da.destination_id
+SET a.latitude  = ROUND(d.latitude  + (MOD(a.attraction_id * 7919,   1000) / 1000 - 0.5) * 0.045, 6),
+    a.longitude = ROUND(d.longitude + (MOD(a.attraction_id * 104729, 1000) / 1000 - 0.5) * 0.045
+                                      / COS(RADIANS(d.latitude)), 6)
+WHERE a.latitude IS NULL;
+
+COMMIT;
+
+-- ---------------------------------------------------------------------
+-- 4. A trip's dates may not be changed so that a stop falls outside them.
+--    (The A3 triggers only checked stops when the stop itself changed.)
+-- ---------------------------------------------------------------------
+DROP TRIGGER IF EXISTS trg_trip_dates_cover_stops;
+DELIMITER $$
+CREATE TRIGGER trg_trip_dates_cover_stops BEFORE UPDATE ON trip
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM trip_destination td
+               WHERE td.trip_id = NEW.trip_id
+                 AND (DATE(td.arrival_date)   < NEW.start_date
+                   OR DATE(td.departure_date) > NEW.end_date)) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'New trip dates would leave a stop outside the trip';
+    END IF;
+END$$
+DELIMITER ;
+
+-- ---------------------------------------------------------------------
+-- 5. Trips per destination (same definition as the A3 task8 view)
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW destination_traffic AS
+SELECT d.destination_id, d.city, d.country, COUNT(td.trip_id) AS num_trips
+FROM destination d
+LEFT JOIN trip_destination td ON td.destination_id = d.destination_id
+GROUP BY d.destination_id, d.city, d.country;
+
+-- Quick check
+SELECT d.city, d.country,
+       SUM(h.attraction_id IS NOT NULL) AS hotels,
+       SUM(r.attraction_id IS NOT NULL) AS restaurants,
+       SUM(x.attraction_id IS NOT NULL) AS activities
+FROM destination d
+JOIN destination_attraction da ON da.destination_id = d.destination_id
+LEFT JOIN hotel h      ON h.attraction_id = da.attraction_id
+LEFT JOIN restaurant r ON r.attraction_id = da.attraction_id
+LEFT JOIN activity x   ON x.attraction_id = da.attraction_id
+WHERE d.city = 'London'
+GROUP BY d.destination_id, d.city, d.country;
+""")
+
+with open(OUT, "w", newline="\n") as f:
+    f.write("\n".join(lines) + "\n")
+print("wrote", os.path.abspath(OUT))

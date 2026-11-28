@@ -1,0 +1,24 @@
+{
+  "name": "travel-pal",
+  "version": "1.0.0",
+  "description": "Travel Pal: map-based trip planner on the TRAVEL_PAL MySQL database (AISE 3309 Assignment 4)",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node tools/smoke-test.js",
+    "setup-db": "node tools/setup-db.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "leaflet": "^1.9.4",
+    "mysql2": "^3.11.5",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  }
+}

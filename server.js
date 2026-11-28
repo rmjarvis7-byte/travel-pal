@@ -1,0 +1,52 @@
+// Travel Pal web server: Express + MySQL (travel_pal schema).
+require('dotenv').config();
+const path = require('path');
+const express = require('express');
+const { pool } = require('./db');
+const { errorMiddleware } = require('./lib/http');
+
+const app = express();
+app.use(express.json({ limit: '100kb' }));
+
+// Front end, plus Leaflet and the offline world outline from node_modules
+// (so the demo does not depend on a CDN).
+app.use(express.static(path.join(__dirname, 'public')));
+app.use('/vendor/leaflet', express.static(path.join(__dirname, 'node_modules/leaflet/dist')));
+app.use('/vendor/topojson', express.static(path.join(__dirname, 'node_modules/topojson-client/dist')));
+app.get('/vendor/world/countries-50m.json', (req, res) =>
+  res.sendFile(path.join(__dirname, 'node_modules/world-atlas/countries-50m.json')));
+app.get('/vendor/world/land-10m.json', (req, res) =>
+  res.sendFile(path.join(__dirname, 'node_modules/world-atlas/land-10m.json')));
+
+app.get('/api/health', async (req, res) => {
+  try {
+    const [[r]] = await pool.query('SELECT VERSION() AS version, DATABASE() AS db');
+    res.json({ ok: true, data: r });
+  } catch (e) {
+    res.status(503).json({ ok: false, error: 'Database not reachable: ' + e.message });
+  }
+});
+
+app.use('/api/destinations', require('./routes/destinations'));
+app.use('/api/attractions', require('./routes/attractions'));
+app.use('/api/trips', require('./routes/trips'));
+app.use('/api/users', require('./routes/users'));
+app.use('/api/insights', require('./routes/insights'));
+
+app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'No such API route.' }));
+app.use(errorMiddleware);
+
+const PORT = Number(process.env.PORT || 3000);
+app.listen(PORT, async () => {
+  console.log(`Travel Pal running at http://localhost:${PORT}`);
+  try {
+    const [[r]] = await pool.query('SELECT VERSION() AS v, DATABASE() AS db');
+    console.log(`Connected to MySQL ${r.v}, database "${r.db}"`);
+    const [cols] = await pool.query(
+      "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'attraction' AND column_name = 'latitude'");
+    if (!cols[0].n) console.warn('WARNING: attraction.latitude is missing. Run sql/a4_upgrade.sql (see README).');
+  } catch (e) {
+    console.error('Could not connect to MySQL:', e.message);
+    console.error('Check that MySQL is running and that .env has the right DB_USER / DB_PASSWORD.');
+  }
+});

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Travel Pal · Plan trips on a map</title>
+  <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/explore" title="Travel Pal home"><img src="/brand/logo-wordmark-light.svg" alt="Travel Pal"></a>
+    <nav class="nav" id="nav">
+      <a href="#/explore" data-view="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>Explore</span></a>
+      <a href="#/trips" data-view="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg><span>Trips</span></a>
+      <a href="#/insights" data-view="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Insights</span></a>
+      <a href="#/travellers" data-view="travellers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg><span>Travellers</span></a>
+      <a href="#/guide" data-view="guide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg><span>Guide</span></a>
+    </nav>
+    <div class="spacer"></div>
+    <div class="status">
+      <span class="dot" id="db-dot"></span><span class="lbl" id="db-label">Connecting…</span>
+      <button class="sql-toggle" id="sql-toggle" title="Show the SQL behind each click">SQL<span class="count" id="sql-count">0</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="view" id="view-explore"></section>
+    <section class="view" id="view-trips"></section>
+    <section class="view" id="view-insights"></section>
+    <section class="view" id="view-travellers"></section>
+    <section class="view" id="view-guide"></section>
+  </main>
+
+  <aside class="sql-drawer" id="sql-drawer" aria-label="SQL console">
+    <header>
+      <h3>SQL console</h3>
+      <span class="muted small">Every statement the server ran for your last actions, with the real values filled in.</span>
+      <div class="spacer"></div>
+      <button class="btn sm" id="sql-clear">Clear</button>
+      <button class="btn sm" id="sql-close">Close</button>
+    </header>
+    <div class="sql-list" id="sql-list"></div>
+  </aside>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/vendor/topojson/topojson-client.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

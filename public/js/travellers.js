@@ -1,0 +1,56 @@
+// Travellers page: search, add, edit and remove app users.
+import { get, del, esc, toast, ICON, plural, fmtDate, confirmBox } from './ui.js';
+import { travellerForm, newTripForm } from './dialogs.js';
+
+let root;
+let q = '';
+
+export function mountTravellers(el) {
+  root = el;
+  root.innerHTML = `<div class="page"><div class="page-inner">
+    <div class="page-title"><div class="grow"><h1>Travellers</h1><p>Everyone who plans trips with Travel Pal (<code>app_user</code>).</p></div>
+      <button class="btn primary" id="add-user">${ICON.plus} Add traveller</button></div>
+    <div class="card">
+      <div class="card-h"><div class="search grow">${ICON.search}<input class="input" id="user-q" placeholder="Search by name, email or ID"></div></div>
+      <div class="card-b"><div id="user-table"></div></div>
+    </div></div></div>`;
+  root.querySelector('#add-user').addEventListener('click', () => travellerForm({ onSaved: (u) => { q = u.email; root.querySelector('#user-q').value = q; load(); } }));
+  let t;
+  root.querySelector('#user-q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { q = e.target.value.trim(); load(); }, 220); });
+}
+
+export function showTravellers() { load(); }
+
+async function load() {
+  const rows = await get(`/api/users?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`).catch((e) => { toast(e.message, 'err'); return []; });
+  root.querySelector('#user-table').innerHTML = `
+    <p class="muted small">${q ? `${plural(rows.length, 'match')}${rows.length === 50 ? ' (first 50)' : ''}` : 'Newest 50 travellers. Search to find anyone.'}</p>
+    <table class="tbl"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th class="num">Trips</th><th class="num">Upcoming</th><th>Last trip ends</th><th></th></tr></thead><tbody>
+    ${rows.map((u) => `<tr>
+      <td class="muted">${u.user_id}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td>
+      <td class="num">${u.trips ? `<a href="#/trips?user=${u.user_id}">${u.trips}</a>` : 0}</td><td class="num">${u.upcoming}</td>
+      <td>${u.last_trip_end ? fmtDate(u.last_trip_end) : '<span class="muted">–</span>'}</td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="btn sm teal" data-plan="${u.user_id}">${ICON.trip} Plan trip</button>
+        <button class="btn sm ghost" data-edit="${u.user_id}" title="Edit">${ICON.edit}</button>
+        <button class="btn sm ghost danger" data-del="${u.user_id}" title="Remove">${ICON.trash}</button></td></tr>`).join('')}
+    </tbody></table>`;
+  const find = (id) => rows.find((u) => u.user_id === Number(id));
+  root.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', () =>
+    newTripForm({ user: find(b.dataset.plan), onSaved: (t) => (location.hash = `#/trips/${t.trip_id}`) })));
+  root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => travellerForm({ user: find(b.dataset.edit), onSaved: load })));
+  root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+    const u = find(b.dataset.del);
+    const ok = await confirmBox({
+      title: `Remove ${u.name}?`,
+      message: u.trips ? `${esc(u.name)} has <b>${plural(u.trips, 'trip')}</b>. Deleting the traveller also deletes those trips, their stops and bookings (<code>ON DELETE CASCADE</code>).` : 'They have no trips.',
+      confirmLabel: 'Remove traveller',
+    });
+    if (!ok) return;
+    try {
+      const r = await del(`/api/users/${u.user_id}`);
+      toast(`Removed ${r.name}${r.trips ? ` and ${plural(r.trips, 'trip')}` : ''}.`);
+      load();
+    } catch (e) { toast(e.message, 'err'); }
+  }));
+}

@@ -1,0 +1,325 @@
+// Trips page: searchable trip list + one trip's itinerary, map, cost estimate,
+// and every edit (reschedule, stops, bookings, cancel).
+import {
+  get, del, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, subLabel, confirmBox, plural,
+  fmtDate, fmtTime, fmtRange, nightsBetween,
+} from './ui.js';
+import { createMap, pinIcon, stopIcon } from './map.js';
+import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
+
+let root;
+const state = { q: '', when: 'upcoming', city: null, userId: null, trips: [], trip: null, map: null, layer: null };
+
+export function mountTrips(el) {
+  root = el;
+  root.innerHTML = `
+    <div class="sidebar">
+      <div class="pad" style="border-bottom:1px solid var(--line);display:grid;gap:10px">
+        <div class="row"><h2 class="grow">Trips</h2><button class="btn primary sm" id="new-trip">${ICON.plus} New trip</button></div>
+        <div class="search">${ICON.search}<input class="input" id="trip-q" placeholder="Trip, traveller or city…"></div>
+        <div class="row">
+          <div class="chips" id="when">
+            ${[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All']].map(([k, l]) => `<span class="chip ${k === state.when ? 'on hotel' : ''}" data-w="${k}">${l}</span>`).join('')}
+          </div>
+          <div class="spacer"></div><span class="muted small" id="trip-count"></span>
+        </div>
+        <div id="trip-filter-note" class="hidden"></div>
+      </div>
+      <div class="scroll" id="trip-list"></div>
+    </div>
+    <div class="detail" id="trip-detail"></div>`;
+  root.querySelector('#new-trip').addEventListener('click', () => newTripForm({ onSaved: (t) => { location.hash = `#/trips/${t.trip_id}`; loadList(); } }));
+  let timer;
+  root.querySelector('#trip-q').addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { state.q = e.target.value.trim(); loadList(); }, 220);
+  });
+  root.querySelectorAll('#when .chip').forEach((c) => c.addEventListener('click', () => {
+    state.when = c.dataset.w;
+    syncWhen();
+    loadList();
+  }));
+}
+
+/** Router: #/trips, #/trips/<id>, #/trips?city=<id>, #/trips?user=<id> */
+export async function showTrips(params = [], query = {}) {
+  const city = query.city ? Number(query.city) : null;
+  const user = query.user ? Number(query.user) : null;
+  if (city !== state.city || user !== state.userId || !state.trips.length) {
+    state.city = city;
+    state.userId = user;
+    if (user || city) state.when = 'all';
+    syncWhen();
+    await loadList();
+  }
+  const id = Number(params[0]);
+  if (id) openTrip(id);
+  else if (!state.trip) {
+    const first = state.trips[0];
+    if (first) openTrip(first.trip_id); else renderEmptyDetail();
+  }
+}
+
+function syncWhen() {
+  root.querySelectorAll('#when .chip').forEach((x) => {
+    x.classList.toggle('on', x.dataset.w === state.when);
+    x.classList.toggle('hotel', x.dataset.w === state.when);
+  });
+}
+
+async function loadList() {
+  const qs = new URLSearchParams({ when: state.when });
+  if (state.q) qs.set('q', state.q);
+  if (state.city) qs.set('destination_id', state.city);
+  if (state.userId) qs.set('user_id', state.userId);
+  const note = root.querySelector('#trip-filter-note');
+  if (state.city || state.userId) {
+    note.className = 'alert info';
+    note.style.margin = '0';
+    note.innerHTML = `Showing trips ${state.city ? 'that stop in the selected city' : 'for one traveller'}. <a href="#/trips">Show all</a>`;
+  } else note.className = 'hidden';
+  state.trips = await get(`/api/trips?${qs}`).catch((e) => { toast(e.message, 'err'); return []; });
+  root.querySelector('#trip-count').textContent = state.trips.length === 100 ? 'first 100' : plural(state.trips.length, 'trip');
+  renderList();
+}
+
+function renderList() {
+  const box = root.querySelector('#trip-list');
+  box.innerHTML = state.trips.length ? state.trips.map((t) => `
+    <div class="trip-item ${state.trip?.trip_id === t.trip_id ? 'active' : ''}" data-id="${t.trip_id}">
+      <div class="row"><div class="t grow">${esc(t.trip_name)}</div><span class="muted small">#${t.trip_id}</span></div>
+      <div class="r">${esc(t.route || 'No stops yet')}</div>
+      <div class="m">${esc(t.traveller)} · ${fmtRange(t.start_date, t.end_date)} · ${plural(t.bookings, 'booking')}</div>
+    </div>`).join('') : '<div class="empty">No trips match.</div>';
+  box.querySelectorAll('[data-id]').forEach((el) => el.addEventListener('click', () => (location.hash = `#/trips/${el.dataset.id}`)));
+}
+
+function renderEmptyDetail() {
+  root.querySelector('#trip-detail').innerHTML = `<div class="empty" style="padding-top:120px"><img src="/brand/logo-mark.svg" alt=""><h2>No trip selected</h2><p>Pick a trip on the left or plan a new one.</p></div>`;
+}
+
+async function openTrip(id) {
+  const detail = root.querySelector('#trip-detail');
+  if (!state.trip || state.trip.trip_id !== id) detail.innerHTML = '<div class="loading"><span class="spinner"></span>Loading trip…</div>';
+  try {
+    const [trip, cost] = await Promise.all([get(`/api/trips/${id}`), get(`/api/trips/${id}/cost`)]);
+    state.trip = trip;
+    trip.cost = cost;
+    renderTrip();
+    renderList();
+  } catch (e) {
+    detail.innerHTML = `<div class="empty"><h2>Trip not found</h2><p>${esc(e.message)}</p></div>`;
+    state.trip = null;
+  }
+}
+
+function bookingCost(b) {
+  if (b.type === 'hotel') {
+    const n = Math.max(1, nightsBetween(b.start, b.end));
+    return { value: n * b.hotel_price, note: `${plural(n, 'night')} × ${money(b.hotel_price)}` };
+  }
+  if (b.type === 'activity') {
+    return { value: b.activity_price * b.no_people, note: Number(b.activity_price) ? `${b.no_people} × ${money(b.activity_price)}` : '' };
+  }
+  return { value: null, note: 'pay at venue' };
+}
+
+function renderTrip() {
+  const t = state.trip;
+  const detail = root.querySelector('#trip-detail');
+  const upcoming = t.end_date >= new Date().toISOString().slice(0, 10);
+  const byStop = t.stops.map((s) => ({ ...s, bookings: t.bookings.filter((b) => b.destination_id === s.destination_id) }));
+  const total = t.cost.find((r) => r.city === null && r.type === null);
+  detail.innerHTML = `
+    <div class="detail-inner">
+      <div class="trip-head">
+        <div class="grow">
+          <div class="row"><span class="tag ${upcoming ? 'teal' : ''}">${upcoming ? 'Upcoming' : 'Past'}</span><span class="muted small">Trip #${t.trip_id}</span></div>
+          <h1 style="margin-top:6px">${esc(t.trip_name)}</h1>
+          <div class="meta">${ICON.calendar.replace('<svg', '<svg width="14" height="14" style="vertical-align:-2px"')} ${fmtDate(t.start_date, { weekday: true })} – ${fmtDate(t.end_date, { weekday: true })} · ${plural(t.nights, 'night')}
+            · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a> <span class="muted">(${esc(t.email)})</span></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="edit-trip">${ICON.calendar} Reschedule</button>
+          <button class="btn danger" id="del-trip">${ICON.trash} Cancel trip</button>
+        </div>
+      </div>
+      <div class="trip-grid">
+        <div>
+          ${byStop.map((s, i) => `
+            <div class="stop">
+              <div class="stop-h"><span class="n">${i + 1}</span>
+                <div class="grow"><h3>${esc(s.city)}, ${esc(s.country)}</h3>
+                <div class="when">${fmtDate(s.arrival_date, { weekday: true })} ${fmtTime(s.arrival_date)} → ${fmtDate(s.departure_date, { weekday: true })} ${fmtTime(s.departure_date)} · ${plural(nightsBetween(s.arrival_date, s.departure_date), 'night')}</div></div>
+                <button class="btn sm teal" data-book="${s.destination_id}">${ICON.plus} Book</button>
+                <a class="btn sm" style="background:rgba(255,255,255,.1);color:#fff;border-color:transparent;text-decoration:none" href="#/explore/${s.destination_id}" title="Browse ${esc(s.city)} on the map">Map</a>
+                <button class="btn sm ghost" style="color:#fff" data-rmstop="${s.destination_id}" title="Remove this stop">${ICON.trash}</button>
+              </div>
+              <div class="stop-b">
+                ${s.bookings.length ? s.bookings.map((b) => {
+                  const c = bookingCost(b);
+                  return `<div class="bk">
+                    <div class="time"><b>${fmtDate(b.start, { weekday: true, year: false })}</b>${fmtTime(b.start)}–${b.start.slice(0, 10) === b.end.slice(0, 10) ? fmtTime(b.end) : fmtDate(b.end, { year: false })}</div>
+                    ${placeIcon(b.type, 30)}
+                    <div><a href="#/explore/${b.destination_id}/${b.attraction_id}" style="color:var(--ink);font-weight:600;text-decoration:none">${esc(b.name)}</a>
+                      <div class="muted small">${stars(b.rating)} ${subLabel(b)} · party of ${b.no_people}</div></div>
+                    <div class="cost">${c.value === null ? '<small>pay at venue</small>' : money(c.value)}<small>${c.value === null ? '' : c.note}</small></div>
+                    <div class="acts">
+                      <button class="btn ghost sm" data-editbk="${b.attraction_id}" title="Change time or party size">${ICON.edit}</button>
+                      <button class="btn ghost sm danger" data-rmbk="${b.attraction_id}" title="Remove booking">${ICON.trash}</button>
+                    </div></div>`;
+                }).join('') : `<div class="empty" style="padding:18px">Nothing booked in ${esc(s.city)} yet.</div>`}
+              </div>
+            </div>`).join('') || '<div class="empty">This trip has no stops.</div>'}
+          <button class="btn" id="add-stop">${ICON.plus} Add a stop</button>
+        </div>
+        <div style="display:grid;gap:18px;align-content:start">
+          <div class="trip-map"><div class="map" id="trip-map"></div></div>
+          <div class="card">
+            <div class="card-h"><h3 class="grow">Cost estimate</h3><span class="muted small">CAD</span></div>
+            <div class="card-b">${costTable(t.cost)}</div>
+            <div class="qnote">Computed in SQL with <code>GROUP BY city, type WITH ROLLUP</code>: hotels are nights × nightly rate, activities are price × party size. Restaurants have no price in the schema.</div>
+          </div>
+          ${total ? '' : ''}
+        </div>
+      </div>
+    </div>`;
+
+  detail.querySelector('#edit-trip').addEventListener('click', () => editTripForm(t, { onSaved: () => { openTrip(t.trip_id); loadList(); } }));
+  detail.querySelector('#del-trip').addEventListener('click', () => cancelTrip(t));
+  detail.querySelector('#add-stop').addEventListener('click', () => addStopForm(t, { onSaved: () => { openTrip(t.trip_id); loadList(); } }));
+  detail.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => pickPlace(t, Number(b.dataset.book))));
+  detail.querySelectorAll('[data-rmstop]').forEach((b) => b.addEventListener('click', () => removeStop(t, Number(b.dataset.rmstop))));
+  detail.querySelectorAll('[data-rmbk]').forEach((b) => b.addEventListener('click', () => removeBooking(t, Number(b.dataset.rmbk))));
+  detail.querySelectorAll('[data-editbk]').forEach((b) => b.addEventListener('click', () => {
+    const bk = t.bookings.find((x) => x.attraction_id === Number(b.dataset.editbk));
+    bookingForm({ trip: t, place: bk, booking: bk, onSaved: () => openTrip(t.trip_id) });
+  }));
+  drawTripMap(t);
+}
+
+function costTable(rows) {
+  if (!rows.length) return '<p class="muted">No bookings yet, so nothing to add up.</p>';
+  const out = [];
+  for (const r of rows) {
+    if (r.city === null) out.push(`<tr class="total"><td colspan="2">Trip total</td><td class="num">${r.items}</td><td class="num">${money(r.cost)}</td></tr>`);
+    else if (r.type === null) out.push(`<tr class="sub"><td colspan="2">${esc(r.city)} subtotal</td><td class="num">${r.items}</td><td class="num">${money(r.cost)}</td></tr>`);
+    else out.push(`<tr><td>${esc(r.city)}</td><td><span class="c-${r.type}" style="font-weight:600">${TYPE_PLURAL[r.type]}</span></td><td class="num">${r.items}</td><td class="num">${r.type === 'restaurant' ? '–' : money(r.cost)}</td></tr>`);
+  }
+  return `<table class="tbl"><thead><tr><th>City</th><th>Type</th><th class="num">Items</th><th class="num">Cost</th></tr></thead><tbody>${out.join('')}</tbody></table>`;
+}
+
+function drawTripMap(t) {
+  const el = root.querySelector('#trip-map');
+  if (state.map) { state.map.remove(); state.map = null; }
+  state.map = createMap(el, { minZoom: 1 });
+  const group = L.featureGroup().addTo(state.map);
+  const pts = t.stops.map((s) => [s.latitude, s.longitude]);
+  if (pts.length > 1) L.polyline(pts, { color: '#f2644c', weight: 3, dashArray: '6 8' }).addTo(group);
+  t.stops.forEach((s, i) => L.marker([s.latitude, s.longitude], { icon: stopIcon(i + 1), zIndexOffset: 500 })
+    .bindTooltip(`<b>${esc(s.city)}</b><br>${fmtDate(s.arrival_date)} – ${fmtDate(s.departure_date)}`).addTo(group));
+  t.bookings.filter((b) => b.latitude !== null).forEach((b) => L.marker([b.latitude, b.longitude], { icon: pinIcon(b.type, { size: 24 }) })
+    .bindTooltip(`<b>${esc(b.name)}</b><br>${fmtDate(b.start)} ${fmtTime(b.start)}`).addTo(group));
+  setTimeout(() => {
+    state.map.invalidateSize();
+    if (group.getLayers().length) state.map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 14 });
+  }, 50);
+}
+
+async function pickPlace(trip, destinationId) {
+  const { modal } = await import('./ui.js');
+  const stop = trip.stops.find((s) => s.destination_id === destinationId);
+  let type = '';
+  const m = modal({
+    title: `Book something in ${stop.city}`,
+    wide: true,
+    body: `
+      <div class="row" style="margin-bottom:10px">
+        <div class="chips" data-types>
+          ${['', 'hotel', 'restaurant', 'activity'].map((t) => `<span class="chip ${t || 'hotel'} ${t === '' ? 'on' : ''}" data-t="${t}">${t ? TYPE_PLURAL[t] : 'Everything'}</span>`).join('')}
+        </div>
+        <div class="grow"><input class="input" data-q placeholder="Filter by name"></div>
+      </div>
+      <p class="muted small">Places in ${esc(stop.city)} this trip has not booked yet (a JOIN with <code>trip_destination</code> plus <code>NOT EXISTS</code> on <code>trip_attraction</code>).</p>
+      <div data-list style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:12px"><div class="loading"><span class="spinner"></span></div></div>`,
+  });
+  let items = [];
+  const box = m.root.querySelector('[data-list]');
+  const qIn = m.root.querySelector('[data-q]');
+  const draw = () => {
+    const q = qIn.value.trim().toLowerCase();
+    const shown = items.filter((p) => !q || p.name.toLowerCase().includes(q));
+    box.innerHTML = shown.length ? shown.map((p) => `
+      <div class="place" data-id="${p.attraction_id}">${placeIcon(p.type)}
+        <div class="grow"><div class="name">${esc(p.name)}</div><div class="meta">${stars(p.rating)} · ${subLabel(p)}</div></div>
+        <div class="price">${p.type === 'hotel' ? `${money(p.hotel_price)}<small>per night</small>` : p.type === 'activity' ? `${money(p.activity_price)}<small>${Number(p.activity_price) ? 'per person' : ''}</small>` : ''}</div>
+      </div>`).join('') : '<div class="empty">Everything here is already booked, or nothing matches.</div>';
+  };
+  const load = async () => {
+    items = await get(`/api/trips/${trip.trip_id}/bookable?destination_id=${destinationId}${type ? `&type=${type}` : ''}`);
+    draw();
+  };
+  m.root.querySelectorAll('[data-types] .chip').forEach((c) => c.addEventListener('click', () => {
+    m.root.querySelectorAll('[data-types] .chip').forEach((x) => x.classList.remove('on'));
+    c.classList.add('on');
+    type = c.dataset.t;
+    load();
+  }));
+  qIn.addEventListener('input', draw);
+  box.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-id]');
+    if (!el) return;
+    const place = items.find((p) => p.attraction_id === Number(el.dataset.id));
+    m.close();
+    bookingForm({ trip, place, onSaved: () => { openTrip(trip.trip_id); loadList(); } });
+  });
+  load();
+}
+
+async function cancelTrip(t) {
+  const ok = await confirmBox({
+    title: `Cancel ${t.trip_name}?`,
+    message: `This deletes trip #${t.trip_id}. Its <b>${plural(t.stops.length, 'stop')}</b> and <b>${plural(t.bookings.length, 'booking')}</b> are removed automatically by <code>ON DELETE CASCADE</code>.`,
+    confirmLabel: 'Cancel trip',
+  });
+  if (!ok) return;
+  try {
+    const r = await del(`/api/trips/${t.trip_id}`);
+    toast(`Cancelled ${r.trip_name}: removed ${plural(r.stops, 'stop')} and ${plural(r.bookings, 'booking')} (${r.rows_left_after_cascade} rows left).`);
+    state.trip = null;
+    await loadList();
+    location.hash = '#/trips';
+    const first = state.trips[0];
+    if (first) openTrip(first.trip_id); else renderEmptyDetail();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function removeStop(t, destId) {
+  const s = t.stops.find((x) => x.destination_id === destId);
+  const n = t.bookings.filter((b) => b.destination_id === destId).length;
+  if (t.stops.length === 1) { toast('A trip needs at least one stop. Cancel the trip instead.', 'err', { sql: false }); return; }
+  const ok = await confirmBox({
+    title: `Remove ${s.city} from this trip?`,
+    message: n ? `Its <b>${plural(n, 'booking')}</b> in ${esc(s.city)} will be cancelled too.` : 'Nothing is booked there yet.',
+    confirmLabel: 'Remove stop',
+  });
+  if (!ok) return;
+  try {
+    const r = await del(`/api/trips/${t.trip_id}/stops/${destId}`);
+    toast(`Removed ${s.city}${r.bookings_cancelled ? ` and ${plural(r.bookings_cancelled, 'booking')}` : ''}.`);
+    openTrip(t.trip_id);
+    loadList();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function removeBooking(t, aid) {
+  const b = t.bookings.find((x) => x.attraction_id === aid);
+  const ok = await confirmBox({ title: 'Remove booking?', message: `Remove <b>${esc(b.name)}</b> from ${esc(t.trip_name)}?`, confirmLabel: 'Remove' });
+  if (!ok) return;
+  try {
+    await del(`/api/trips/${t.trip_id}/bookings/${aid}`);
+    toast(`Removed ${b.name}.`);
+    openTrip(t.trip_id);
+    loadList();
+  } catch (e) { toast(e.message, 'err'); }
+}

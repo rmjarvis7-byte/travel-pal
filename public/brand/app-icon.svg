@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Travel Pal app icon">
+  <defs>
+    <linearGradient id="tp-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0E5A6E"/>
+      <stop offset="1" stop-color="#0B3B4F"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#tp-bg)"/>
+  <path d="M18 92c22-10 40 6 62-4s22-22 32-24" fill="none" stroke="#14B8A6" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9" opacity=".9"/>
+  <g transform="translate(32 14)">
+    <path d="M32 3C18.7 3 8 13.5 8 26.5 8 44 32 61 32 61s24-17 24-34.5C56 13.5 45.3 3 32 3z" fill="#FFFDF8"/>
+    <path d="M32 13.5l3.6 9.4 9.4 3.6-9.4 3.6L32 39.5l-3.6-9.4-9.4-3.6 9.4-3.6z" fill="#0B3B4F"/>
+    <path d="M32 13.5l3.6 9.4L32 26.5l-3.6-3.6z" fill="#F2644C"/>
+    <circle cx="32" cy="26.5" r="2.2" fill="#FFFDF8"/>
+  </g>
+</svg>

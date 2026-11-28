@@ -1,0 +1,27 @@
+# Debug log
+
+Bugs and design problems found while testing the AI-generated code, and how each was fixed.
+Rounds 1 to 3 were critical reviews against the rubric and as a first-time user.
+
+| # | Found by | Problem | Cause | Fix |
+|---|---|---|---|---|
+| 1 | Review of the team draft | Changing a trip's dates could leave its stops outside the trip | The A3 triggers only check a stop when the stop row changes, not when the trip changes | New trigger `trg_trip_dates_cover_stops` on `trip`, plus a "move stops and bookings with the trip" option |
+| 2 | Designing #1 | Shifting a trip by N days failed whichever table was updated first | Every order violated one of the triggers mid-way | 4 ordered UPDATEs in one transaction: widen trip, move stops, move bookings, narrow trip |
+| 3 | Round 1, numbers looked off | "Most visited" average rating was wrong | Joining bookings multiplied each attraction's rating by its booking count (fan-out) before `AVG` | Average rating moved to a correlated subquery |
+| 4 | Round 1, UI read-through | Filter chips said "Activitys" | Label built as `type + 's'` | Explicit plural labels |
+| 5 | Round 1 | Trips filtered by a traveller still highlighted "Upcoming" while showing all trips | Chip state not synced when the route changed the filter | `syncWhen()` after every filter change |
+| 6 | Round 1 | Demo trip "Western Homecoming Weekend" showed as Past | Seed dates were Oct 2026 | Moved to Oct 2027 in the generator |
+| 7 | Round 2, screenshots | Map painted over the sidebar and header at street zoom | The 1:10m land outline has coordinates in the millions at zoom 13 and Chromium mis-paints them | Outline drawn only below zoom 8; plain land colour and a grid above |
+| 8 | Round 2 | Modals rendered half-blank | `backdrop-filter: blur` on top of Leaflet layers | Removed the blur |
+| 9 | Round 2 | City dropdown in "Plan a new trip" was cut off | The list lived inside the modal's scrolling body | Dropdown is now fixed-positioned on `<body>` |
+| 10 | Round 2 | "Cancel" in the map banner was invisible | White text on a white button inherited from the banner | Explicit button colour |
+| 11 | Round 3, phone layout | The London city bubble ("41") sat on top of London's pins | Race: the world bubbles loaded after the city was opened from a link | `drawCities()` does nothing while a city is open |
+| 12 | Round 3, phone layout | Trip title squeezed into a narrow column | Header actions in the same flex row | Header stacks on small screens |
+| 13 | Round 3, `npm run setup-db` | Setup hung forever on `a4_upgrade.sql` | A regex to skip comment-only statements backtracked exponentially on a long comment header | Replaced with a line filter |
+| 14 | Round 3 | Setup then failed with a syntax error near `SET @tor` | A `;` followed by a `-- comment` on the same line was not seen as the end of a statement | Ignore trailing `--` comments when looking for the delimiter |
+
+Error paths covered by `npm test` (47 checks): duplicate email, bad email, empty name, hotel price 0,
+rating 6, latitude 95, trip with no stops, end before start, booking outside the stay (trigger),
+double booking (PK), shrinking dates past a stop (trigger), deleting a booked place (RESTRICT),
+duplicate city (UNIQUE), removing a city that trips visit, percent change out of range, unknown and
+non-numeric ids.

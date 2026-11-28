@@ -1,0 +1,138 @@
+// End-to-end API test: exercises every feature, including the error paths,
+// against a running server (npm start), then cleans up after itself.
+//   npm test            (server on http://localhost:3000)
+//   BASE=http://localhost:4000 npm test
+const BASE = process.env.BASE || 'http://localhost:3000';
+let passed = 0;
+let failed = 0;
+
+async function call(method, path, body) {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json();
+  return { status: res.status, ...json };
+}
+function check(name, cond, extra = '') {
+  if (cond) { passed++; console.log(`  ✓ ${name}`); } else { failed++; console.log(`  ✗ ${name} ${extra}`); }
+}
+const expectError = async (name, p, status, re) => {
+  const r = await p;
+  check(name, !r.ok && r.status === status && (!re || re.test(r.error)), `-> ${r.status} ${r.error}`);
+  return r;
+};
+
+(async () => {
+  const stamp = Date.now();
+  console.log('Travel Pal API smoke test against', BASE);
+
+  console.log('\nCities and search');
+  const cities = await call('GET', '/api/destinations?q=London');
+  const lon = cities.data.find((d) => d.country === 'Canada');
+  check('London, Ontario exists with places', lon && lon.attractions >= 40);
+  const toronto = (await call('GET', '/api/destinations?q=Toronto')).data[0];
+  const search = await call('GET', `/api/attractions?destination_id=${lon.destination_id}&type=activity&max_price=20&min_rating=4`);
+  check('search filters type, price and rating', search.ok && search.data.length > 0 &&
+    search.data.every((a) => a.type === 'activity' && a.activity_price <= 20 && Number(a.rating) >= 4));
+  check('every response carries its SQL', Array.isArray(search.sql) && /FROM attraction/.test(search.sql[0].sql));
+
+  console.log('\nTravellers');
+  const email = `test.${stamp}@example.com`;
+  const user = await call('POST', '/api/users', { name: 'Smoke Test', email });
+  check('add traveller', user.ok && user.data.user_id > 0);
+  await expectError('duplicate email rejected (UNIQUE)', call('POST', '/api/users', { name: 'Again', email }), 409, /already exists/);
+  await expectError('bad email rejected', call('POST', '/api/users', { name: 'X', email: 'nope' }), 400);
+  await expectError('empty name rejected', call('POST', '/api/users', { name: ' ', email: `x${stamp}@e.com` }), 400, /Name is required/);
+
+  console.log('\nPlaces (attraction + subtype + destination link)');
+  const base = { destination_id: lon.destination_id, name: `Test Inn ${stamp}`, rating: '4', latitude: 42.99, longitude: -81.25 };
+  const hotel = await call('POST', '/api/attractions', { ...base, type: 'hotel', room_type: 'King', price: 150 });
+  check('add hotel', hotel.ok && hotel.data.type === 'hotel' && hotel.data.hotel_price === 150);
+  await expectError('hotel price 0 rejected', call('POST', '/api/attractions', { ...base, type: 'hotel', room_type: 'K', price: 0 }), 400);
+  await expectError('rating 6 rejected', call('POST', '/api/attractions', { ...base, type: 'activity', rating: '6', price: 1, duration: 1 }), 400);
+  const act = await call('POST', '/api/attractions', { ...base, name: `Free Walk ${stamp}`, type: 'activity', price: 0, duration: 1.5 });
+  check('add free activity (price 0 allowed)', act.ok && act.data.activity_price === 0);
+  const rest = await call('POST', '/api/attractions', { ...base, name: `Cafe ${stamp}`, type: 'restaurant', cuisine: 'Thai', restaurant_type: 'Cafe' });
+  check('add restaurant', rest.ok && rest.data.cuisine === 'Thai');
+  const edited = await call('PUT', `/api/attractions/${hotel.data.attraction_id}`, { name: `Test Inn ${stamp}`, rating: '5', room_type: 'Suite', price: 199.5 });
+  check('edit hotel (UPDATE attraction + hotel)', edited.ok && edited.data.rating === '5' && edited.data.hotel_price === 199.5);
+  const moved = await call('PATCH', `/api/attractions/${hotel.data.attraction_id}/location`, { latitude: 42.985, longitude: -81.246 });
+  check('move pin', moved.ok);
+  await expectError('latitude 95 rejected', call('PATCH', `/api/attractions/${hotel.data.attraction_id}/location`, { latitude: 95, longitude: 0 }), 400);
+
+  console.log('\nTrips, stops and bookings');
+  await expectError('trip with no stops rejected', call('POST', '/api/trips', { user_id: user.data.user_id, trip_name: 'X', start_date: '2027-03-01', end_date: '2027-03-05', stops: [] }), 400);
+  await expectError('end before start rejected', call('POST', '/api/trips', { user_id: user.data.user_id, trip_name: 'X', start_date: '2027-03-05', end_date: '2027-03-01',
+    stops: [{ destination_id: lon.destination_id, arrival_date: '2027-03-05 10:00', departure_date: '2027-03-06 10:00' }] }), 400);
+  const trip = await call('POST', '/api/trips', {
+    user_id: user.data.user_id, trip_name: `Smoke trip ${stamp}`, start_date: '2027-03-01', end_date: '2027-03-06',
+    stops: [{ destination_id: lon.destination_id, arrival_date: '2027-03-01T15:00', departure_date: '2027-03-04T11:00' },
+            { destination_id: toronto.destination_id, arrival_date: '2027-03-04T14:00', departure_date: '2027-03-06T11:00' }],
+  });
+  check('create trip with 2 stops (transaction)', trip.ok && trip.data.stops.length === 2);
+  const tid = trip.data.trip_id;
+  const b1 = await call('POST', `/api/trips/${tid}/bookings`, { attraction_id: hotel.data.attraction_id, start: '2027-03-01 15:00', end: '2027-03-04 11:00', no_people: 2 });
+  check('book hotel for the stay', b1.ok && b1.data.bookings.length === 1);
+  const b2 = await call('POST', `/api/trips/${tid}/bookings`, { attraction_id: act.data.attraction_id, start: '2027-03-02 10:00', end: '2027-03-02 11:30', no_people: 2 });
+  check('book activity', b2.ok);
+  await expectError('booking outside the stay rejected (trigger)', call('POST', `/api/trips/${tid}/bookings`,
+    { attraction_id: rest.data.attraction_id, start: '2027-03-05 19:00', end: '2027-03-05 21:00', no_people: 2 }), 409, /during that stay/);
+  await expectError('double booking rejected (PK)', call('POST', `/api/trips/${tid}/bookings`,
+    { attraction_id: act.data.attraction_id, start: '2027-03-02 12:00', end: '2027-03-02 13:00', no_people: 2 }), 409, /already booked/);
+  const bookable = await call('GET', `/api/trips/${tid}/bookable?destination_id=${lon.destination_id}`);
+  check('bookable list excludes booked places', bookable.ok && !bookable.data.some((a) => a.attraction_id === act.data.attraction_id));
+  const cost = await call('GET', `/api/trips/${tid}/cost`);
+  const total = cost.data.find((r) => r.city === null && r.type === null);
+  check('cost estimate with ROLLUP total (3 nights x 199.50)', total && Math.abs(total.cost - 598.5) < 0.01, JSON.stringify(total));
+  const upd = await call('PUT', `/api/trips/${tid}/bookings/${act.data.attraction_id}`, { start: '2027-03-03 10:00', end: '2027-03-03 12:00', no_people: 4 });
+  check('edit booking', upd.ok && upd.data.bookings.find((b) => b.attraction_id === act.data.attraction_id).no_people === 4);
+
+  console.log('\nReschedule');
+  await expectError('shrinking dates past a stop rejected (new trigger)', call('PUT', `/api/trips/${tid}`,
+    { trip_name: 'Smoke', start_date: '2027-03-02', end_date: '2027-03-06', shift: false }), 409, /outside the trip/);
+  const shifted = await call('PUT', `/api/trips/${tid}`, { trip_name: `Smoke trip ${stamp}`, start_date: '2027-04-01', end_date: '2027-04-06', shift: true });
+  check('shift whole trip 31 days (stops + bookings move)', shifted.ok && shifted.data.shifted_days === 31 &&
+    shifted.data.stops[0].arrival_date.startsWith('2027-04-01') && shifted.data.bookings[0].start.startsWith('2027-04-01'));
+  const back = await call('PUT', `/api/trips/${tid}`, { trip_name: `Smoke trip ${stamp}`, start_date: '2027-02-25', end_date: '2027-03-02', shift: true });
+  check('shift earlier across months', back.ok && back.data.stops[0].arrival_date.startsWith('2027-02-25'));
+
+  console.log('\nRemoving things');
+  await expectError('delete booked place blocked (RESTRICT)', call('DELETE', `/api/attractions/${hotel.data.attraction_id}`), 409, /booked on 1 trip/);
+  const forced = await call('DELETE', `/api/attractions/${hotel.data.attraction_id}?force=1`);
+  check('force delete cancels its booking', forced.ok && forced.data.cancelled === 1);
+  const rmStop = await call('DELETE', `/api/trips/${tid}/stops/${lon.destination_id}`);
+  check('remove stop cancels its bookings', rmStop.ok && rmStop.data.bookings_cancelled === 1 && rmStop.data.stops.length === 1);
+  const delTrip = await call('DELETE', `/api/trips/${tid}`);
+  check('cancel trip cascades', delTrip.ok && delTrip.data.rows_left_after_cascade === 0);
+  for (const a of [act, rest]) await call('DELETE', `/api/attractions/${a.data.attraction_id}?force=1`);
+  const delUser = await call('DELETE', `/api/users/${user.data.user_id}`);
+  check('remove traveller', delUser.ok);
+  await expectError('unknown trip is a 404', call('GET', '/api/trips/99999999'), 404);
+  await expectError('non-numeric id is a 400', call('GET', '/api/trips/abc'), 400);
+
+  console.log('\nCities and seasonal hotel pricing');
+  const land = `Testland ${stamp}`;
+  const city = await call('POST', '/api/destinations', { city: 'Smokeville', country: land, latitude: 10, longitude: 10 });
+  check('add city', city.ok);
+  await expectError('duplicate city rejected (UNIQUE city, country)', call('POST', '/api/destinations', { city: 'Smokeville', country: land, latitude: 10, longitude: 10 }), 409);
+  await call('POST', '/api/attractions', { destination_id: city.data.destination_id, name: 'Smoke Hotel', rating: '4', latitude: 10, longitude: 10, type: 'hotel', room_type: 'Twin', price: 100 });
+  const pv = await call('GET', `/api/attractions/hotel-prices/preview?country=${encodeURIComponent(land)}&min_rating=1`);
+  check('price preview counts hotels', pv.ok && pv.data.hotels === 1 && pv.data.avg_price === 100);
+  const up = await call('POST', '/api/attractions/hotel-prices', { country: land, min_rating: 1, percent: 12.5 });
+  check('raise prices 12.5% (bulk UPDATE with subquery)', up.ok && up.data.updated === 1 && up.data.avg_after === 112.5);
+  await expectError('percent outside -50..100 rejected', call('POST', '/api/attractions/hotel-prices', { country: land, percent: 500 }), 400);
+  const delCity = await call('DELETE', `/api/destinations/${city.data.destination_id}`);
+  check('remove city and its places', delCity.ok && delCity.data.places_removed === 1);
+  await expectError('city with trips cannot be removed', call('DELETE', `/api/destinations/${lon.destination_id}`), 409, /stop on/);
+
+  console.log('\nInsights');
+  for (const p of ['overview', 'leaderboard', 'hidden-gems', 'countries', 'top-travellers']) {
+    const r = await call('GET', `/api/insights/${p}`);
+    check(`insights/${p}`, r.ok && (Array.isArray(r.data) ? r.data.length > 0 : Object.keys(r.data).length === 10));
+  }
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
