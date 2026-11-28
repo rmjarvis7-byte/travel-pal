@@ -91,11 +91,11 @@ export function placeForm({ place, destination, latitude, longitude, type = 'hot
 }
 
 // ---- Booking ---------------------------------------------------------------------
-function defaultTimes(place, stop) {
+function defaultTimes(place, stop, onDay = null) {
   const arr = stop.arrival_date;
   const dep = stop.departure_date;
   if (place.type === 'hotel') return { start: arr, end: dep };
-  const day = arr.slice(11, 13) >= '18' ? addDays(arr, 1) : arr.slice(0, 10);
+  const day = onDay || (arr.slice(11, 13) >= '18' ? addDays(arr, 1) : arr.slice(0, 10));
   if (place.type === 'restaurant') return { start: `${day} 19:00:00`, end: `${day} 21:00:00` };
   const startHour = 10;
   const dur = Math.max(1, Math.ceil(Number(place.duration) || 2));
@@ -103,10 +103,10 @@ function defaultTimes(place, stop) {
 }
 
 /** Book (or edit the booking of) a place on a given trip. */
-export function bookingForm({ trip, place, booking, onSaved }) {
+export function bookingForm({ trip, place, booking, day = null, onSaved }) {
   const stop = trip.stops.find((s) => s.destination_id === place.destination_id);
   if (!stop) { toast(`${trip.trip_name} has no stop in ${place.city}.`, 'err', { sql: false }); return; }
-  const t = booking || defaultTimes(place, stop);
+  const t = booking || defaultTimes(place, stop, day);
   const people = booking?.no_people || 2;
   modal({
     title: booking ? 'Change booking' : 'Book on trip',

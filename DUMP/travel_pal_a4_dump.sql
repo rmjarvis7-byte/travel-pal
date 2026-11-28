@@ -67,7 +67,7 @@ CREATE TABLE `app_user` (
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `uq_app_user_email` (`email`),
   CONSTRAINT `chk_app_user_email` CHECK ((`email` like _utf8mb4'%_@_%'))
-) ENGINE=InnoDB AUTO_INCREMENT=2012 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=2016 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -100,7 +100,7 @@ CREATE TABLE `attraction` (
   CONSTRAINT `chk_attraction_latitude` CHECK ((`latitude` between -(90) and 90)),
   CONSTRAINT `chk_attraction_longitude` CHECK ((`longitude` between -(180) and 180)),
   CONSTRAINT `chk_attraction_rating` CHECK ((`rating` in (_utf8mb4'1',_utf8mb4'2',_utf8mb4'3',_utf8mb4'4',_utf8mb4'5')))
-) ENGINE=InnoDB AUTO_INCREMENT=1565 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1574 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -132,7 +132,7 @@ CREATE TABLE `destination` (
   KEY `idx_destination_country_city` (`country`,`city`),
   CONSTRAINT `chk_destination_latitude` CHECK ((`latitude` between -(90) and 90)),
   CONSTRAINT `chk_destination_longitude` CHECK ((`longitude` between -(180) and 180))
-) ENGINE=InnoDB AUTO_INCREMENT=102 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=106 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -257,7 +257,7 @@ CREATE TABLE `trip` (
   KEY `fk_trip_user` (`user_id`),
   CONSTRAINT `fk_trip_user` FOREIGN KEY (`user_id`) REFERENCES `app_user` (`user_id`) ON DELETE CASCADE,
   CONSTRAINT `chk_trip_dates` CHECK ((`end_date` >= `start_date`))
-) ENGINE=InnoDB AUTO_INCREMENT=3032 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3034 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -491,4 +491,4 @@ USE `travel_pal`;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-28 21:54:33
+-- Dump completed on 2026-11-28 21:59:04

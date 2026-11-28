@@ -72,7 +72,7 @@ names. In the other 81 cities pins are approximate (scattered near the centre) a
 | 6 | **Insights and seasonal pricing** | Query, bulk UPDATE | `destination_traffic` view + `GROUP BY`; hidden gems with `NOT EXISTS`; `GROUP BY country HAVING` + scalar subquery; `UPDATE hotel … WHERE attraction_id IN (subquery)` |
 | 7 | **Travellers** | INSERT, UPDATE, DELETE | `UNIQUE` email with a friendly duplicate message; delete cascades to trips |
 | 8 | **What's nearby** in every place's popup | Query | Haversine distance in SQL from the `latitude`/`longitude` columns, same city, `ORDER BY metres LIMIT 5` |
-| 9 | **Day-by-day trip plan** with each day's route on the map | Query | Bookings grouped by day; click a day to see its route from that night's hotel |
+| 9 | **Day-by-day trip plan** with each day's route on the map | Query, INSERT | Bookings grouped by day; click a day to see its route from that night's hotel; free days have **Plan this day**, which books into `trip_attraction` with that date pre-filled |
 
 Also: pins merge into bubbles in busy cities, a 3-step welcome tour on first visit (replay it with the **?** button),
 loading placeholders, a print-friendly trip page (**Print** on any trip), and keyboard shortcuts:

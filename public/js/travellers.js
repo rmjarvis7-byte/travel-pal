@@ -1,5 +1,5 @@
 // Travellers page: search, add, edit and remove app users.
-import { get, del, esc, toast, ICON, plural, fmtDate, confirmBox } from './ui.js';
+import { get, del, esc, toast, ICON, plural, fmtDate, confirmBox, avatar } from './ui.js';
 import { travellerForm, newTripForm } from './dialogs.js';
 
 let root;
@@ -27,7 +27,7 @@ async function load() {
     <p class="muted small">${q ? `${plural(rows.length, 'match')}${rows.length === 50 ? ' (first 50)' : ''}` : 'Newest 50 travellers. Search to find anyone.'}</p>
     <table class="tbl"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th class="num">Trips</th><th class="num">Upcoming</th><th>Last trip ends</th><th></th></tr></thead><tbody>
     ${rows.map((u) => `<tr>
-      <td class="muted">${u.user_id}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td>
+      <td class="muted">${u.user_id}</td><td><span class="who">${avatar(u.name)}<b>${esc(u.name)}</b></span></td><td>${esc(u.email)}</td>
       <td class="num">${u.trips ? `<a href="#/trips?user=${u.user_id}">${u.trips}</a>` : 0}</td><td class="num">${u.upcoming}</td>
       <td>${u.last_trip_end ? fmtDate(u.last_trip_end) : '<span class="muted">–</span>'}</td>
       <td style="text-align:right;white-space:nowrap">

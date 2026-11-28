@@ -2,7 +2,7 @@
 // and every edit (reschedule, stops, bookings, cancel).
 import {
   get, del, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, subLabel, confirmBox, plural,
-  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton,
+  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays,
 } from './ui.js';
 import { createMap, pinIcon, stopIcon } from './map.js';
 import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
@@ -167,9 +167,16 @@ function bkRow(b) {
     </div></div>`;
 }
 
-/** A stop's bookings: hotel stays first, then one block per day in time order. */
+/** Every calendar day of a stop, from arrival to departure. */
+function stopDays(s) {
+  const out = [];
+  for (let d = s.arrival_date.slice(0, 10); d <= s.departure_date.slice(0, 10); d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** A stop's bookings: hotel stays first, then one block per day in time order.
+ *  Days with nothing booked show as "free" with a shortcut to plan them. */
 function stopBody(s, t) {
-  if (!s.bookings.length) return `<div class="empty" style="padding:18px">Nothing booked in ${esc(s.city)} yet.</div>`;
   const stays = s.bookings.filter((b) => b.type === 'hotel');
   const days = new Map();
   s.bookings.filter((b) => b.type !== 'hotel').forEach((b) => {
@@ -177,13 +184,26 @@ function stopBody(s, t) {
     if (!days.has(d)) days.set(d, []);
     days.get(d).push(b);
   });
-  return stays.map(bkRow).join('') + [...days.entries()].sort().map(([d, list]) => `
-    <div class="day-h" data-day="${d}">
-      <span class="day-dot" style="background:${dayColor(t, d)}"></span>
-      <b>Day ${dayIndex(t, d) + 1}</b><span class="muted">${fmtDate(d, { weekday: true, year: false })} · ${plural(list.length, 'plan')}</span>
-      <span class="spacer"></span><span class="day-link">Show route</span>
+  const all = stopDays(s);
+  const arrDay = all[0];
+  const depDay = all[all.length - 1];
+  const rows = all.map((d) => {
+    const list = days.get(d) || [];
+    // An empty travel day (late arrival or morning departure) is not worth a row.
+    if (!list.length && ((d === arrDay && s.arrival_date.slice(11, 13) >= '18') || (d === depDay && s.departure_date.slice(11, 13) <= '12'))) return '';
+    const label = `<b>Day ${dayIndex(t, d) + 1}</b><span class="muted">${fmtDate(d, { weekday: true, year: false })}${d === arrDay ? ' · arrive' : d === depDay ? ' · leave' : ''}`;
+    if (!list.length) {
+      return `<div class="day-h free"><span class="day-dot"></span>${label} · free day</span>
+        <span class="spacer"></span><button class="day-add" data-bookday="${d}" data-dest="${s.destination_id}">${ICON.plus} Plan this day</button></div>`;
+    }
+    return `<div class="day-h" data-day="${d}">
+      <span class="day-dot" style="background:${dayColor(t, d)}"></span>${label} · ${plural(list.length, 'plan')}</span>
+      <span class="spacer"></span><button class="day-add" data-bookday="${d}" data-dest="${s.destination_id}" title="Add to this day">${ICON.plus}</button><span class="day-link">Show route</span>
     </div>
-    ${list.map(bkRow).join('')}`).join('');
+    ${list.map(bkRow).join('')}`;
+  }).join('');
+  const noStay = !stays.length ? `<div class="nostay">No hotel booked in ${esc(s.city)} yet. <button class="day-add" data-bookday="" data-dest="${s.destination_id}" data-type="hotel">${ICON.plus} Find a hotel</button></div>` : '';
+  return noStay + stays.map(bkRow).join('') + rows;
 }
 
 function renderTrip() {
@@ -245,7 +265,11 @@ function renderTrip() {
     const bk = t.bookings.find((x) => x.attraction_id === Number(b.dataset.editbk));
     bookingForm({ trip: t, place: bk, booking: bk, onSaved: () => openTrip(t.trip_id) });
   }));
-  detail.querySelectorAll('.day-h').forEach((h) => {
+  detail.querySelectorAll('[data-bookday]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    pickPlace(t, Number(b.dataset.dest), { day: b.dataset.bookday || null, type: b.dataset.type || '' });
+  }));
+  detail.querySelectorAll('.day-h[data-day]').forEach((h) => {
     h.addEventListener('click', () => focusDay(h.dataset.day));
     h.addEventListener('mouseenter', () => focusDay(h.dataset.day, false));
     h.addEventListener('mouseleave', () => focusDay(null, false));
@@ -324,17 +348,17 @@ function focusDay(day, zoom = true) {
   }
 }
 
-async function pickPlace(trip, destinationId) {
+async function pickPlace(trip, destinationId, { day = null, type: startType = '' } = {}) {
   const { modal } = await import('./ui.js');
   const stop = trip.stops.find((s) => s.destination_id === destinationId);
-  let type = '';
+  let type = startType;
   const m = modal({
-    title: `Book something in ${stop.city}`,
+    title: day ? `Plan ${fmtDate(day, { weekday: true, year: false })} in ${stop.city}` : `Book something in ${stop.city}`,
     wide: true,
     body: `
       <div class="row" style="margin-bottom:10px">
         <div class="chips" data-types>
-          ${['', 'hotel', 'restaurant', 'activity'].map((t) => `<span class="chip ${t || 'hotel'} ${t === '' ? 'on' : ''}" data-t="${t}">${t ? TYPE_PLURAL[t] : 'Everything'}</span>`).join('')}
+          ${['', 'hotel', 'restaurant', 'activity'].map((t) => `<span class="chip ${t || 'hotel'} ${t === type ? 'on' : ''}" data-t="${t}">${t ? TYPE_PLURAL[t] : 'Everything'}</span>`).join('')}
         </div>
         <div class="grow"><input class="input" data-q placeholder="Filter by name"></div>
       </div>
@@ -369,7 +393,7 @@ async function pickPlace(trip, destinationId) {
     if (!el) return;
     const place = items.find((p) => p.attraction_id === Number(el.dataset.id));
     m.close();
-    bookingForm({ trip, place, onSaved: () => { openTrip(trip.trip_id); loadList(); } });
+    bookingForm({ trip, place, day, onSaved: () => { openTrip(trip.trip_id); loadList(); } });
   });
   load();
 }

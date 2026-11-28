@@ -221,7 +221,7 @@ function renderCitySidebar() {
       <div class="row" style="margin-top:14px">
         <button class="btn primary sm" id="add-place">${ICON.plus} Add a place</button>
         <button class="btn sm" id="plan-here" style="background:rgba(255,255,255,.12);color:#fff;border-color:transparent">${ICON.trip} Plan a trip here</button>
-        <a class="btn sm" href="#/trips?city=${c.destination_id}" style="background:rgba(255,255,255,.12);color:#fff;border-color:transparent;text-decoration:none">Trips</a>
+        <a class="btn sm" href="#/trips?city=${c.destination_id}" style="background:rgba(255,255,255,.12);color:#fff;border-color:transparent;text-decoration:none" title="Trips that stop in ${esc(c.city)}">Trips here</a>
         ${c.trips === 0 ? `<button class="btn sm" id="rm-city" title="Remove this city" style="background:rgba(255,255,255,.12);color:#ffb4a6;border-color:transparent">${ICON.trash}</button>` : ''}
       </div>
     </div>

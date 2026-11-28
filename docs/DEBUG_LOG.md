@@ -25,6 +25,8 @@ Rounds 1 to 3 were critical reviews against the rubric and as a first-time user.
 | 18 | Round 4, first-time user | The hand-made demo trips were hard to find among 3,000 trips | The list is sorted by date and Alex's trips are in 2027 | Demo trips pinned at the top of Trips and opened by default |
 | 19 | Round 4 | Neighbourhood names covered pins | Leaflet tooltips sit above the marker pane | Labels moved to their own pane under the pins |
 | 20 | Round 4 | Toasts covered the map's zoom buttons | Toasts were top right | Moved to the bottom centre |
+| 21 | Round 5, first-time user | A trip's plan jumped from "Day 5" back to nothing for Toronto, so free days were invisible | Only days with bookings got a heading | Every day of each stop is listed; empty days say "free day" with a **Plan this day** button that pre-fills that date |
+| 22 | Round 5 | Average ratings showed as "4" next to "4.12" | Whole-number averages lost their decimals | Always two decimals |
 
 Error paths covered by `npm test` (47 checks): duplicate email, bad email, empty name, hotel price 0,
 rating 6, latitude 95, trip with no stops, end before start, booking outside the stay (trigger),

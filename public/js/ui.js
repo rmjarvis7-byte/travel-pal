@@ -341,3 +341,12 @@ export function skeleton(n = 6, kind = 'list') {
     <div class="sk-row"><div class="sk sk-ic"></div><div style="flex:1;display:grid;gap:7px">
       <div class="sk" style="width:${55 + ((i * 17) % 35)}%;height:13px"></div><div class="sk" style="width:${35 + ((i * 23) % 30)}%;height:10px"></div></div></div>`).join('')}</div>`;
 }
+
+/** Round initials badge with a stable colour per name. */
+export function avatar(name = '') {
+  const ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const hues = ['#14b8a6', '#f2644c', '#5b5bd6', '#d97706', '#2b9348', '#0284c7', '#c026d3', '#0b3b4f'];
+  return `<span class="avatar" style="background:${hues[h % hues.length]}">${esc(ini)}</span>`;
+}

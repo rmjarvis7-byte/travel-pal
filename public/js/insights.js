@@ -1,5 +1,5 @@
 // Insights page: analytical queries over the whole database.
-import { get, post, esc, money, stars, TYPE_LABEL, placeIcon, toast, confirmBox, plural } from './ui.js';
+import { get, post, esc, money, stars, TYPE_LABEL, placeIcon, toast, confirmBox, plural, avatar } from './ui.js';
 
 let root;
 const TABLE_INFO = {
@@ -81,7 +81,7 @@ async function load() {
     root.querySelector('#ins-tables').innerHTML = Object.entries(tables).map(([k, n]) =>
       `<div class="tcount"><b>${Number(n).toLocaleString()}</b>${TABLE_INFO[k]}<br><code>${k}</code></div>`).join('');
     root.querySelector('#ins-top').innerHTML = `<table class="tbl"><thead><tr><th>Traveller</th><th class="num">Trips</th><th class="num">Cities</th><th class="num">Countries</th></tr></thead><tbody>
-      ${top.map((u) => `<tr class="click" data-user="${u.user_id}"><td><b>${esc(u.name)}</b></td><td class="num">${u.trips}</td><td class="num">${u.cities}</td><td class="num"><b>${u.countries}</b></td></tr>`).join('')}</tbody></table>`;
+      ${top.map((u) => `<tr class="click" data-user="${u.user_id}"><td><span class="who">${avatar(u.name)}<b>${esc(u.name)}</b></span></td><td class="num">${u.trips}</td><td class="num">${u.cities}</td><td class="num"><b>${u.countries}</b></td></tr>`).join('')}</tbody></table>`;
     root.querySelectorAll('[data-user]').forEach((r) => r.addEventListener('click', () => (location.hash = `#/trips?user=${r.dataset.user}`)));
     const sel = root.querySelector('#lb-country');
     if (sel.options.length === 1) {
@@ -106,7 +106,7 @@ async function loadLeader() {
   root.querySelector('#ins-leader').innerHTML = `<table class="tbl"><thead><tr><th>#</th><th>City</th><th style="width:38%">Trips</th><th class="num">Bookings</th><th class="num">Avg ★</th></tr></thead><tbody>
     ${rows.map((r, i) => `<tr class="click" data-city="${r.destination_id}"><td class="muted">${i + 1}</td><td><b>${esc(r.city)}</b> <span class="muted small">${esc(r.country)}</span></td>
       <td><div class="row"><div class="bar grow"><i style="width:${(r.num_trips / max) * 100}%"></i></div><b style="width:32px;text-align:right">${r.num_trips}</b></div></td>
-      <td class="num">${r.bookings.toLocaleString()}</td><td class="num">${r.avg_rating ?? '–'}</td></tr>`).join('')}</tbody></table>`;
+      <td class="num">${r.bookings.toLocaleString()}</td><td class="num">${r.avg_rating === null || r.avg_rating === undefined ? '–' : Number(r.avg_rating).toFixed(2)}</td></tr>`).join('')}</tbody></table>`;
   root.querySelectorAll('#ins-leader [data-city]').forEach((r) => r.addEventListener('click', () => (location.hash = `#/explore/${r.dataset.city}`)));
 }
 
