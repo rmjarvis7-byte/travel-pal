@@ -699,3 +699,9 @@ kbd { font: 600 12px 'JetBrains Mono', monospace; border: 1px solid var(--line);
 body.offline main { margin-top: 46px; height: calc(100% - var(--header) - 46px); }
 @media (max-width: 820px) { .offline-bar b { display: none; } }
 a.btn, a.btn:hover { text-decoration: none; }
+:focus-visible { outline: 3px solid rgba(20, 184, 166, .55); outline-offset: 2px; }
+.place:focus-visible, .trip-item:focus-visible, tr.click:focus-visible { outline-offset: -3px; }
+.sql-st { position: relative; }
+.sql-st pre { white-space: pre-wrap; }
+.sql-copy { position: absolute; top: 4px; right: 4px; opacity: 0; transition: opacity .15s; background: rgba(255,255,255,.1); color: #cfe3ea; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; font: 600 11px Inter, sans-serif; padding: 3px 8px; cursor: pointer; }
+.sql-st:hover .sql-copy, .sql-copy:focus { opacity: 1; }

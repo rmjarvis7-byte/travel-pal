@@ -77,6 +77,8 @@ names. In the other 81 cities pins are approximate (scattered near the centre) a
 Also: pins merge into bubbles in busy cities, a 3-step welcome tour on first visit (replay it with the **?** button),
 loading placeholders, a print-friendly trip page (**Print** on any trip), and keyboard shortcuts:
 <kbd>/</kbd> search, <kbd>S</kbd> SQL console, <kbd>1</kbd> to <kbd>5</kbd> switch pages, <kbd>Esc</kbd> close.
+Every card and row also works with Tab and Enter. The SQL console lays long statements out clause by clause, with a **Copy** button for pasting into MySQL Workbench.
+If MySQL is stopped or the password in `.env` is wrong, a red banner under the header says which and offers **Try again**.
 
 Also: add or remove a city, neighbourhood labels, and the **Guide** page in the app that walks
 through the features in demo order.

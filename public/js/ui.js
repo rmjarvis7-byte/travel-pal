@@ -41,6 +41,32 @@ function highlight(sql) {
     .replace(/(?<![\w.])(\d+(\.\d+)?)(?![\w])/g, '<span class="numv">$1</span>');
 }
 
+/** Break long statements before their main clauses so they read like hand-written SQL.
+ *  Only splits outside quotes and at the top level of brackets (subqueries stay on one line). */
+export function prettySql(sql) {
+  sql = String(sql);
+  if (sql.length < 90) return sql;
+  const CLAUSE = /^(FROM|WHERE|LEFT JOIN|JOIN|INNER JOIN|GROUP BY|ORDER BY|HAVING|LIMIT|SET|VALUES|ON DUPLICATE)\b/i;
+  let out = '';
+  let depth = 0;
+  let quote = false;
+  for (let i = 0; i < sql.length; i++) {
+    const c = sql[i];
+    if (c === "'") quote = !quote;
+    if (!quote) {
+      if (c === '(') depth++;
+      else if (c === ')') depth--;
+      else if (c === ' ' && depth === 0 && !/(LEFT|INNER)$/i.test(out) && CLAUSE.test(sql.slice(i + 1, i + 20))) {
+        const extra = /^(JOIN|LEFT JOIN|INNER JOIN)\b/i.test(sql.slice(i + 1, i + 12)) ? '  ' : '';
+        out += '\n' + extra;
+        continue;
+      }
+    }
+    out += c;
+  }
+  return out;
+}
+
 export const sqlConsole = {
   entries: [],
   add(method, url, statements, error) {
@@ -57,9 +83,15 @@ export const sqlConsole = {
         <div class="hd"><b>${e.method} ${esc(decodeURIComponent(e.url))}</b>
           <span>${e.at.toLocaleTimeString()}</span>
           ${e.error ? `<span class="err">✖ ${esc(e.error)}</span>` : ''}</div>
-        ${e.statements.map((s) => `<pre>${highlight(s.sql)};</pre>
+        ${e.statements.map((s, k) => `<div class="sql-st"><pre>${highlight(prettySql(s.sql))};</pre><button class="sql-copy" data-copy="${this.entries.indexOf(e)}:${k}" title="Copy this statement">Copy</button></div>
           <div class="hd">${s.kind ? `${s.rows} ${s.kind} · ${s.ms} ms` : ''}</div>`).join('')}
       </div>`).join('') || '<p class="muted">Click around the app: the SQL for each action appears here.</p>';
+    document.querySelectorAll('#sql-list [data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      const [i, k] = b.dataset.copy.split(':').map(Number);
+      const text = `${this.entries[i].statements[k].sql};`;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    }));
   },
   open() { document.getElementById('sql-drawer').classList.add('open'); },
   toggle() { document.getElementById('sql-drawer').classList.toggle('open'); },

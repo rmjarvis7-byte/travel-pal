@@ -89,3 +89,19 @@ document.addEventListener('keydown', (e) => {
   else if (/^[1-5]$/.test(e.key)) location.hash = `#/${Object.keys(views)[Number(e.key) - 1]}`;
 });
 
+
+// Keyboard access for clickable cards and rows: make them focusable and let
+// Enter or Space click them, like real buttons.
+const CLICKABLE = '.place, .trip-item, tr.click, .nb, .chip, .day-h[data-day], #showcase-card';
+const makeFocusable = () => document.querySelectorAll(CLICKABLE).forEach((el) => {
+  if (!el.hasAttribute('tabindex')) { el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button'); }
+});
+let focusQueued = false;
+new MutationObserver(() => {
+  if (focusQueued) return;
+  focusQueued = true;
+  requestAnimationFrame(() => { focusQueued = false; makeFocusable(); });
+}).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.(CLICKABLE)) { e.preventDefault(); e.target.click(); }
+});
