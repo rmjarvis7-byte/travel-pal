@@ -3,7 +3,7 @@
 // places; book any place onto a trip.
 import {
   get, del, patch, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, priceLabel, subLabel,
-  confirmBox, plural, typeahead, fmtRange,
+  confirmBox, plural, typeahead, fmtRange, skeleton,
 } from './ui.js';
 import { createMap, pinIcon, cityIcon } from './map.js';
 import { placeForm, addToTrip, newTripForm, cityForm } from './dialogs.js';
@@ -32,7 +32,7 @@ export function mountExplore(el) {
   root.innerHTML = `
     <div class="sidebar">
       <div class="pad" style="border-bottom:1px solid var(--line)">
-        <div class="search">${ICON.search}<input class="input" id="city-search" placeholder="Search a city or country… try “London”" autocomplete="off"></div>
+        <div class="search">${ICON.search}<input class="input" id="city-search" placeholder="Search a city or country… try “London”" autocomplete="off"><span class="kbd-hint">/</span></div>
       </div>
       <div class="scroll" id="side"></div>
     </div>
@@ -49,7 +49,16 @@ export function mountExplore(el) {
 
   state.map = createMap(root.querySelector('#map'));
   state.cityLayer = L.layerGroup().addTo(state.map);
-  state.placeLayer = L.featureGroup().addTo(state.map);
+  // Nearby pins merge into a bubble showing the mix of types; they split
+  // apart as you zoom in (and never cluster at street level).
+  state.placeLayer = L.markerClusterGroup({
+    maxClusterRadius: 32,
+    disableClusteringAtZoom: 16,
+    showCoverageOnHover: false,
+    spiderfyOnMaxZoom: true,
+    iconCreateFunction: clusterIcon,
+  }).addTo(state.map);
+  state.nearbyLayer = L.layerGroup().addTo(state.map);
   state.areaLayer = L.layerGroup().addTo(state.map);
   state.map.on('click', onMapClick);
 
@@ -163,8 +172,14 @@ async function drawAreas() {
   state.areaLayer.clearLayers();
   if (!isPlaced(state.city)) return;
   const areas = await get(`/api/destinations/${state.city.destination_id}/areas`).catch(() => []);
+  // Own pane under the pins so neighbourhood names never cover a marker.
+  if (!state.map.getPane('areas')) {
+    const pane = state.map.createPane('areas');
+    pane.style.zIndex = 450;
+    pane.style.pointerEvents = 'none';
+  }
   for (const a of areas) {
-    L.tooltip({ permanent: true, direction: 'center', className: 'area-label', interactive: false })
+    L.tooltip({ permanent: true, direction: 'center', className: 'area-label', interactive: false, pane: 'areas' })
       .setLatLng([a.latitude + 0.0025, a.longitude]).setContent(a.area).addTo(state.areaLayer);
   }
 }
@@ -174,6 +189,7 @@ function closeCity() {
   state.city = null;
   state.places = [];
   state.placeLayer.clearLayers();
+  state.nearbyLayer.clearLayers();
   state.areaLayer.clearLayers();
   state.markers.clear();
   root.querySelector('#legend').classList.add('hidden');
@@ -228,7 +244,7 @@ function renderCitySidebar() {
       </div>
     </div>
     <div class="results-head"><b id="count">…</b><span class="muted small" id="count-sub"></span></div>
-    <div id="list"><div class="loading"><span class="spinner"></span>Loading places…</div></div>`;
+    <div id="list">${skeleton(7)}</div>`;
 
   side.querySelector('#back').addEventListener('click', () => (location.hash = '#/explore'));
   side.querySelector('#add-place').addEventListener('click', () => setMode('add-place'));
@@ -285,13 +301,23 @@ async function loadPlaces() {
 }
 
 function drawPlaces() {
+  // Small cities read better with every pin visible; only busy ones cluster.
+  const cluster = state.places.length > 25;
+  const want = cluster ? 16 : 1;
+  if (state.placeLayer.options.disableClusteringAtZoom !== want) {
+    state.map.removeLayer(state.placeLayer);
+    state.placeLayer.clearLayers();
+    state.placeLayer.options.disableClusteringAtZoom = want;
+    state.placeLayer.addTo(state.map);
+  }
   state.placeLayer.clearLayers();
   state.markers.clear();
   for (const p of state.places) {
     if (p.latitude === null) continue;
-    const m = L.marker([p.latitude, p.longitude], { icon: pinIcon(p.type), riseOnHover: true, title: p.name });
-    m.bindPopup(() => popupHtml(p), { maxWidth: 320, minWidth: 300 });
-    m.on('popupopen', (e) => wirePopup(e.popup, p));
+    const m = L.marker([p.latitude, p.longitude], { icon: pinIcon(p.type), riseOnHover: true, title: p.name, ptype: p.type });
+    m.bindPopup(() => popupHtml(p), { maxWidth: 320, minWidth: 300, autoPanPaddingTopLeft: [20, 60] });
+    m.on('popupopen', (e) => { wirePopup(e.popup, p); loadNearby(e.popup, p); });
+    m.on('popupclose', () => state.nearbyLayer.clearLayers());
     m.on('mouseover', () => hl(p.attraction_id, true));
     m.on('mouseout', () => hl(p.attraction_id, false));
     state.placeLayer.addLayer(m);
@@ -338,12 +364,58 @@ function hl(id, on) {
   root.querySelector(`.place[data-id="${id}"]`)?.classList.toggle('hl', on);
 }
 
+function clusterIcon(cluster) {
+  const kids = cluster.getAllChildMarkers();
+  const n = { hotel: 0, restaurant: 0, activity: 0 };
+  kids.forEach((k) => { n[k.options.ptype] = (n[k.options.ptype] || 0) + 1; });
+  const total = kids.length;
+  let at = 0;
+  const stops = ['hotel', 'restaurant', 'activity'].map((t) => {
+    const from = (at / total) * 360;
+    at += n[t];
+    return `var(--${t}) ${from}deg ${(at / total) * 360}deg`;
+  }).join(', ');
+  const s = total < 10 ? 40 : total < 25 ? 48 : 56;
+  return L.divIcon({
+    className: '',
+    iconSize: [s, s],
+    html: `<div class="cluster" style="width:${s}px;height:${s}px;background:conic-gradient(${stops})"><span>${total}</span></div>`,
+  });
+}
+
 function focusPlace(id) {
   const m = state.markers.get(id);
   if (!m) return;
-  state.map.flyTo(m.getLatLng(), Math.max(state.map.getZoom(), 15), { duration: 0.5 });
-  setTimeout(() => m.openPopup(), 520);
   root.querySelector(`.place[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  // Zoom in far enough that the pin is not inside a cluster, then open it.
+  state.placeLayer.zoomToShowLayer(m, () => {
+    state.map.panTo(m.getLatLng(), { animate: true });
+    setTimeout(() => m.openPopup(), 250);
+  });
+}
+
+async function loadNearby(popup, p) {
+  const box = popup.getElement()?.querySelector('[data-nearby]');
+  if (!box) return;
+  try {
+    const rows = await get(`/api/attractions/${p.attraction_id}/nearby?limit=5`);
+    const walk = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`) + ` · ${Math.max(1, Math.round(m / 80))} min walk`;
+    box.innerHTML = rows.length ? rows.map((r) => `
+      <div class="nb" data-id="${r.attraction_id}"><i class="bg-${r.type}"></i><span class="grow">${esc(r.name)}</span><span class="muted">${walk(r.metres)}</span></div>`).join('')
+      : '<div class="muted small">Nothing else here yet.</div>';
+    box.querySelectorAll('[data-id]').forEach((el) => el.addEventListener('click', () => focusPlace(Number(el.dataset.id))));
+    // Faint lines from this place to its neighbours.
+    state.nearbyLayer.clearLayers();
+    rows.forEach((r) => L.polyline([[p.latitude, p.longitude], [r.latitude, r.longitude]],
+      { color: '#0b3b4f', weight: 1.5, opacity: 0.45, dashArray: '3 5', interactive: false }).addTo(state.nearbyLayer));
+  } catch { box.innerHTML = ''; }
+  // Content grew: re-layout and keep the whole popup on screen. (Not
+  // popup.update(): that re-runs the content function and would wipe the
+  // nearby list and the button handlers.)
+  if (!popup.isOpen()) return;
+  popup._updateLayout?.();
+  popup._updatePosition?.();
+  popup._adjustPan?.();
 }
 
 function popupHtml(p) {
@@ -357,6 +429,8 @@ function popupHtml(p) {
     <h3>${esc(p.name)}</h3>
     ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ''}
     <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    <div class="nb-h">Nearby</div>
+    <div data-nearby class="nb-list"><span class="spinner" style="width:14px;height:14px"></span></div>
     <div class="actions">
       <button class="btn teal sm" data-act="book">${ICON.trip} Add to trip</button>
       <button class="btn sm" data-act="edit">${ICON.edit} Edit</button>
@@ -452,6 +526,7 @@ function onMapClick(e) {
 function startMove(p) {
   const m = state.markers.get(p.attraction_id);
   if (!m) return;
+  if (state.map.getZoom() < 16) { state.map.setView(m.getLatLng(), 16); setTimeout(() => startMove(p), 450); return; }
   state.moving = { p, m, from: m.getLatLng() };
   m.dragging.enable();
   m.setIcon(pinIcon(p.type, { hl: true }));

@@ -5,6 +5,7 @@ import { mountTrips, showTrips } from './trips.js';
 import { mountInsights, showInsights } from './insights.js';
 import { mountTravellers, showTravellers } from './travellers.js';
 import { mountGuide, showGuide } from './guide.js';
+import { startTour } from './tour.js';
 
 const views = {
   explore: { mount: mountExplore, show: showExplore },
@@ -43,3 +44,22 @@ fetch('/api/health').then((r) => r.json()).then((h) => {
 });
 
 route();
+
+document.getElementById('tour-help').addEventListener('click', () => { if (!location.hash.startsWith('#/explore') && location.hash) location.hash = '#/explore'; setTimeout(() => startTour(true), 400); });
+if (!location.hash || location.hash.startsWith('#/explore')) setTimeout(() => startTour(), 900);
+
+// Keyboard shortcuts: / search the current view, S toggles the SQL drawer,
+// 1-5 jump between views, Esc closes the SQL drawer.
+const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('.modal-back, .tour')) return;
+  if (e.key === 'Escape' && document.getElementById('sql-drawer').classList.contains('open')) { sqlConsole.toggle(); return; }
+  if (typing(document.activeElement)) return;
+  if (e.key === '/') {
+    const input = document.querySelector('.view.active .search input, .view.active input.input');
+    if (input) { e.preventDefault(); input.focus(); input.select(); }
+  } else if (e.key === 's' || e.key === 'S') sqlConsole.toggle();
+  else if (/^[1-5]$/.test(e.key)) location.hash = `#/${Object.keys(views)[Number(e.key) - 1]}`;
+});
+

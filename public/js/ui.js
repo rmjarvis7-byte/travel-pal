@@ -131,6 +131,7 @@ export const ICON = {
   trip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>',
   calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
 };
 export const TYPE_LABEL = { hotel: 'Hotel', restaurant: 'Restaurant', activity: 'Activity' };
@@ -325,4 +326,18 @@ export function subLabel(a) {
   if (a.type === 'restaurant') return `${esc(a.cuisine)} · ${esc(a.restaurant_type)}`;
   if (a.type === 'activity') return `${Number(a.duration)} h`;
   return '';
+}
+
+/** Shimmering placeholder rows while data loads. kind: 'list' | 'detail' */
+export function skeleton(n = 6, kind = 'list') {
+  if (kind === 'detail') {
+    return `<div class="detail-inner skel-wrap" aria-busy="true" aria-label="Loading">
+      <div class="sk" style="width:90px;height:20px"></div><div class="sk" style="width:55%;height:34px;margin:10px 0"></div>
+      <div class="sk" style="width:40%;height:14px;margin-bottom:24px"></div>
+      <div class="trip-grid"><div style="display:grid;gap:12px">${'<div class="sk" style="height:74px"></div>'.repeat(4)}</div>
+      <div style="display:grid;gap:12px"><div class="sk" style="height:300px"></div><div class="sk" style="height:180px"></div></div></div></div>`;
+  }
+  return `<div class="skel-wrap" aria-busy="true" aria-label="Loading">${Array.from({ length: n }, (_, i) => `
+    <div class="sk-row"><div class="sk sk-ic"></div><div style="flex:1;display:grid;gap:7px">
+      <div class="sk" style="width:${55 + ((i * 17) % 35)}%;height:13px"></div><div class="sk" style="width:${35 + ((i * 23) % 30)}%;height:10px"></div></div></div>`).join('')}</div>`;
 }

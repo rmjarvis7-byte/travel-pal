@@ -19,6 +19,12 @@ Rounds 1 to 3 were critical reviews against the rubric and as a first-time user.
 | 12 | Round 3, phone layout | Trip title squeezed into a narrow column | Header actions in the same flex row | Header stacks on small screens |
 | 13 | Round 3, `npm run setup-db` | Setup hung forever on `a4_upgrade.sql` | A regex to skip comment-only statements backtracked exponentially on a long comment header | Replaced with a line filter |
 | 14 | Round 3 | Setup then failed with a syntax error near `SET @tor` | A `;` followed by a `-- comment` on the same line was not seen as the end of a statement | Ignore trailing `--` comments when looking for the delimiter |
+| 15 | Round 4, click-through test | In a place's popup, "Add to trip" did nothing and "Nearby" spun forever | After the nearby list loaded, `popup.update()` re-ran the popup's content function, which replaced the list and dropped every button handler | Re-layout the popup without regenerating its content |
+| 16 | Round 4, phone layout | The SQL button and the tour's last step were off screen on phones | The full wordmark plus five nav icons pushed the header wider than 390 px | Logo mark only and tighter nav below 560 px |
+| 17 | Round 4, first-time user | Small cities like Lisbon showed only bubbles of 2 and 3 | Pins clustered at every zoom below street level | Cluster only cities with more than 25 places; wider (about 330 m) spread inside each neighbourhood |
+| 18 | Round 4, first-time user | The hand-made demo trips were hard to find among 3,000 trips | The list is sorted by date and Alex's trips are in 2027 | Demo trips pinned at the top of Trips and opened by default |
+| 19 | Round 4 | Neighbourhood names covered pins | Leaflet tooltips sit above the marker pane | Labels moved to their own pane under the pins |
+| 20 | Round 4 | Toasts covered the map's zoom buttons | Toasts were top right | Moved to the bottom centre |
 
 Error paths covered by `npm test` (47 checks): duplicate email, bad email, empty name, hotel price 0,
 rating 6, latitude 95, trip with no stops, end before start, booking outside the stay (trigger),

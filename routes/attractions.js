@@ -92,6 +92,29 @@ router.post('/hotel-prices', wrap(async (req, res) => {
   send(res, { country, min_rating: min, percent: pct, ...out });
 }));
 
+// GET /api/attractions/:id/nearby?limit=6
+// The closest other places in the same city, by great-circle distance
+// (haversine formula on the latitude/longitude columns, in metres).
+router.get('/:id/nearby', wrap(async (req, res) => {
+  const id = v.int(req.params.id, 'Attraction id');
+  const limit = v.int(req.query.limit || 6, 'Limit', { min: 1, max: 30 });
+  const rows = await query(res.locals.sql, `
+    ${ATTRACTION_SELECT.replace('d.destination_id, d.city, d.country',
+      `d.destination_id, d.city, d.country,
+       ROUND(6371000 * 2 * ASIN(SQRT(
+         POWER(SIN(RADIANS(a.latitude - o.latitude) / 2), 2) +
+         COS(RADIANS(o.latitude)) * COS(RADIANS(a.latitude)) *
+         POWER(SIN(RADIANS(a.longitude - o.longitude) / 2), 2)))) AS metres`)}
+    JOIN attraction o ON o.attraction_id = ?
+    JOIN destination_attraction oda ON oda.attraction_id = o.attraction_id
+    WHERE da.destination_id = oda.destination_id
+      AND a.attraction_id <> o.attraction_id
+      AND a.latitude IS NOT NULL AND o.latitude IS NOT NULL
+    ORDER BY metres
+    LIMIT ?`, [id, limit]);
+  send(res, rows);
+}));
+
 // GET /api/attractions/:id -> one attraction, its bookings count and the
 // next trips that include it.
 router.get('/:id', wrap(async (req, res) => {

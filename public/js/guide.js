@@ -53,7 +53,16 @@ export function mountGuide(el) {
       <code>hotel</code> / <code>restaurant</code> / <code>activity</code> subtypes, and the <code>trip_destination</code>, <code>trip_attraction</code>
       and <code>destination_attraction</code> junctions. About 45,000 rows across 90 cities, plus the A4 upgrade: map coordinates for every
       attraction and a <b>showcase city, London, Ontario</b>, with 41 hand-placed places and demo trips for <b>Alex Rivera</b>.
-      Pins in other cities are placed approximately around the city centre.
+      Nine more cities (Toronto, New York, Paris, London UK, Rome, Barcelona, Lisbon, Porto and Tokyo) have pins in their real
+      neighbourhoods. Pins in the other cities are placed approximately around the city centre.
+    </div></div>
+    <h2 style="margin:26px 0 12px">Keyboard shortcuts</h2>
+    <div class="card"><div class="card-b shortcuts" style="padding-top:16px">
+      <div><kbd>/</kbd> Search the current page</div>
+      <div><kbd>S</kbd> Show or hide the SQL console</div>
+      <div><kbd>1</kbd>–<kbd>5</kbd> Explore, Trips, Insights, Travellers, Guide</div>
+      <div><kbd>Esc</kbd> Close a dialog or the SQL console</div>
+      <div><kbd>?</kbd> button in the header: replay the welcome tour</div>
     </div></div>
   </div></div>`;
 }

@@ -462,7 +462,7 @@ INSERT INTO tmp_area VALUES ('Porto', 'Portugal', 0, 'Ribeira', 41.141000, -8.61
 INSERT INTO tmp_area VALUES ('Tokyo', 'Japan', 0, 'Shinjuku', 35.693800, 139.703400), ('Tokyo', 'Japan', 1, 'Shibuya', 35.659500, 139.700500), ('Tokyo', 'Japan', 2, 'Ginza', 35.671700, 139.765000), ('Tokyo', 'Japan', 3, 'Asakusa', 35.714800, 139.796700), ('Tokyo', 'Japan', 4, 'Roppongi', 35.662800, 139.731000), ('Tokyo', 'Japan', 5, 'Ueno', 35.713800, 139.777300), ('Tokyo', 'Japan', 6, 'Harajuku', 35.670200, 139.702700), ('Tokyo', 'Japan', 7, 'Akihabara', 35.698400, 139.773100);
 
 -- Each attraction goes to area number (its rank in the city MOD number of areas),
--- with a deterministic offset of up to ~150 m so pins in one area do not overlap.
+-- with a deterministic offset of up to ~330 m so pins in one area do not overlap.
 UPDATE attraction a
 JOIN (SELECT da.attraction_id, d.city, d.country,
              ROW_NUMBER() OVER (PARTITION BY d.destination_id ORDER BY da.attraction_id) - 1 AS rn,
@@ -470,16 +470,16 @@ JOIN (SELECT da.attraction_id, d.city, d.country,
       FROM destination_attraction da
       JOIN destination d ON d.destination_id = da.destination_id) x ON x.attraction_id = a.attraction_id
 JOIN tmp_area t ON t.city = x.city AND t.country = x.country AND t.k = MOD(x.rn, x.n)
-SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5) * 0.0028, 6),
-    a.longitude = ROUND(t.lng + (MOD(a.attraction_id * 104729, 100) / 100 - 0.5) * 0.0028 / COS(RADIANS(t.lat)), 6),
+SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5) * 0.006, 6),
+    a.longitude = ROUND(t.lng + (MOD(a.attraction_id * 104729, 100) / 100 - 0.5) * 0.006 / COS(RADIANS(t.lat)), 6),
     a.address   = CONCAT(t.area, ', ', x.city, ', ', x.country);
 -- Places whose name mentions a neighbourhood ("Alfama Guided Tour") go there instead.
 UPDATE attraction a
 JOIN destination_attraction da ON da.attraction_id = a.attraction_id
 JOIN destination d ON d.destination_id = da.destination_id
 JOIN tmp_area t ON t.city = d.city AND t.country = d.country AND a.name LIKE CONCAT('%', t.area, '%')
-SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5) * 0.0028, 6),
-    a.longitude = ROUND(t.lng + (MOD(a.attraction_id * 104729, 100) / 100 - 0.5) * 0.0028 / COS(RADIANS(t.lat)), 6),
+SET a.latitude  = ROUND(t.lat + (MOD(a.attraction_id * 7919,   100) / 100 - 0.5) * 0.006, 6),
+    a.longitude = ROUND(t.lng + (MOD(a.attraction_id * 104729, 100) / 100 - 0.5) * 0.006 / COS(RADIANS(t.lat)), 6),
     a.address   = CONCAT(t.area, ', ', d.city, ', ', d.country);
 UPDATE destination d SET d.map_detail = 'placed'
 WHERE EXISTS (SELECT 1 FROM tmp_area t WHERE t.city = d.city AND t.country = d.country);

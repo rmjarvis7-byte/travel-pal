@@ -2,13 +2,13 @@
 // and every edit (reschedule, stops, bookings, cancel).
 import {
   get, del, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, subLabel, confirmBox, plural,
-  fmtDate, fmtTime, fmtRange, nightsBetween,
+  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton,
 } from './ui.js';
 import { createMap, pinIcon, stopIcon } from './map.js';
 import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
 
 let root;
-const state = { q: '', when: 'upcoming', city: null, userId: null, trips: [], trip: null, map: null, layer: null };
+const state = { days: null, tripBounds: null, q: '', when: 'upcoming', city: null, userId: null, trips: [], trip: null, map: null, layer: null };
 
 export function mountTrips(el) {
   root = el;
@@ -16,7 +16,7 @@ export function mountTrips(el) {
     <div class="sidebar">
       <div class="pad" style="border-bottom:1px solid var(--line);display:grid;gap:10px">
         <div class="row"><h2 class="grow">Trips</h2><button class="btn primary sm" id="new-trip">${ICON.plus} New trip</button></div>
-        <div class="search">${ICON.search}<input class="input" id="trip-q" placeholder="Trip, traveller or city…"></div>
+        <div class="search">${ICON.search}<input class="input" id="trip-q" placeholder="Trip, traveller or city…"><span class="kbd-hint">/</span></div>
         <div class="row">
           <div class="chips" id="when">
             ${[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All']].map(([k, l]) => `<span class="chip ${k === state.when ? 'on hotel' : ''}" data-w="${k}">${l}</span>`).join('')}
@@ -55,7 +55,7 @@ export async function showTrips(params = [], query = {}) {
   const id = Number(params[0]);
   if (id) openTrip(id);
   else if (!state.trip) {
-    const first = state.trips[0];
+    const first = (!state.q && !state.city && !state.userId && demoTrips?.[0]) || state.trips[0];
     if (first) openTrip(first.trip_id); else renderEmptyDetail();
   }
 }
@@ -68,6 +68,7 @@ function syncWhen() {
 }
 
 async function loadList() {
+  if (!state.trips.length) root.querySelector('#trip-list').innerHTML = skeleton(8);
   const qs = new URLSearchParams({ when: state.when });
   if (state.q) qs.set('q', state.q);
   if (state.city) qs.set('destination_id', state.city);
@@ -78,19 +79,40 @@ async function loadList() {
     note.style.margin = '0';
     note.innerHTML = `Showing trips ${state.city ? 'that stop in the selected city' : 'for one traveller'}. <a href="#/trips">Show all</a>`;
   } else note.className = 'hidden';
-  state.trips = await get(`/api/trips?${qs}`).catch((e) => { toast(e.message, 'err'); return []; });
+  [state.trips] = await Promise.all([
+    get(`/api/trips?${qs}`).catch((e) => { toast(e.message, 'err'); return []; }),
+    loadDemo(),
+  ]);
   root.querySelector('#trip-count').textContent = state.trips.length === 100 ? 'first 100' : plural(state.trips.length, 'trip');
   renderList();
 }
 
-function renderList() {
-  const box = root.querySelector('#trip-list');
-  box.innerHTML = state.trips.length ? state.trips.map((t) => `
-    <div class="trip-item ${state.trip?.trip_id === t.trip_id ? 'active' : ''}" data-id="${t.trip_id}">
+const tripItem = (t, cls = '') => `
+    <div class="trip-item ${cls} ${state.trip?.trip_id === t.trip_id ? 'active' : ''}" data-id="${t.trip_id}">
       <div class="row"><div class="t grow">${esc(t.trip_name)}</div><span class="muted small">#${t.trip_id}</span></div>
       <div class="r">${esc(t.route || 'No stops yet')}</div>
       <div class="m">${esc(t.traveller)} · ${fmtRange(t.start_date, t.end_date)} · ${plural(t.bookings, 'booking')}</div>
-    </div>`).join('') : '<div class="empty">No trips match.</div>';
+    </div>`;
+
+// The showcase traveller's trips are pinned above the list so first-time
+// users can find the hand-made London, Ontario demo without searching.
+const DEMO_USER = 2001;
+let demoTrips = null;
+async function loadDemo() {
+  demoTrips = await get(`/api/trips?user_id=${DEMO_USER}&when=all`).catch(() => []);
+  return demoTrips;
+}
+
+function renderList() {
+  const box = root.querySelector('#trip-list');
+  const showDemo = !state.q && !state.city && !state.userId && demoTrips?.length;
+  const demoIds = new Set(showDemo ? demoTrips.map((t) => t.trip_id) : []);
+  const rest = state.trips.filter((t) => !demoIds.has(t.trip_id));
+  box.innerHTML = (showDemo ? `
+      <div class="list-label"><span>★ Demo trips</span><a href="#/trips?user=${DEMO_USER}">all of Alex's trips</a></div>
+      ${demoTrips.map((t) => tripItem(t, 'demo')).join('')}
+      <div class="list-label"><span>${state.when === 'all' ? 'All trips' : state.when === 'past' ? 'Past trips' : 'Upcoming trips'}</span></div>` : '')
+    + (rest.length ? rest.map((t) => tripItem(t)).join('') : '<div class="empty">No trips match.</div>');
   box.querySelectorAll('[data-id]').forEach((el) => el.addEventListener('click', () => (location.hash = `#/trips/${el.dataset.id}`)));
 }
 
@@ -100,7 +122,7 @@ function renderEmptyDetail() {
 
 async function openTrip(id) {
   const detail = root.querySelector('#trip-detail');
-  if (!state.trip || state.trip.trip_id !== id) detail.innerHTML = '<div class="loading"><span class="spinner"></span>Loading trip…</div>';
+  if (!state.trip || state.trip.trip_id !== id) detail.innerHTML = skeleton(0, 'detail');
   try {
     const [trip, cost] = await Promise.all([get(`/api/trips/${id}`), get(`/api/trips/${id}/cost`)]);
     state.trip = trip;
@@ -124,6 +146,46 @@ function bookingCost(b) {
   return { value: null, note: 'pay at venue' };
 }
 
+// One colour per trip day, used in the itinerary and for that day's route on the map.
+const DAY_COLORS = ['#f2644c', '#14b8a6', '#5b5bd6', '#d97706', '#2b9348', '#c026d3', '#0284c7', '#be123c'];
+const dayIndex = (t, date) => nightsBetween(t.start_date, date);
+const dayColor = (t, date) => DAY_COLORS[dayIndex(t, date) % DAY_COLORS.length];
+
+function bkRow(b) {
+  const c = bookingCost(b);
+  return `<div class="bk">
+    <div class="time"><b>${b.type === 'hotel' ? 'Stay' : fmtTime(b.start)}</b>${b.type === 'hotel'
+      ? `${fmtDate(b.start, { year: false })} – ${fmtDate(b.end, { year: false })}`
+      : `until ${b.start.slice(0, 10) === b.end.slice(0, 10) ? fmtTime(b.end) : fmtDate(b.end, { year: false })}`}</div>
+    ${placeIcon(b.type, 30)}
+    <div><a href="#/explore/${b.destination_id}/${b.attraction_id}" style="color:var(--ink);font-weight:600;text-decoration:none">${esc(b.name)}</a>
+      <div class="muted small">${stars(b.rating)} ${subLabel(b)} · party of ${b.no_people}</div></div>
+    <div class="cost">${c.value === null ? '<small>pay at venue</small>' : money(c.value)}<small>${c.value === null ? '' : c.note}</small></div>
+    <div class="acts">
+      <button class="btn ghost sm" data-editbk="${b.attraction_id}" title="Change time or party size">${ICON.edit}</button>
+      <button class="btn ghost sm danger" data-rmbk="${b.attraction_id}" title="Remove booking">${ICON.trash}</button>
+    </div></div>`;
+}
+
+/** A stop's bookings: hotel stays first, then one block per day in time order. */
+function stopBody(s, t) {
+  if (!s.bookings.length) return `<div class="empty" style="padding:18px">Nothing booked in ${esc(s.city)} yet.</div>`;
+  const stays = s.bookings.filter((b) => b.type === 'hotel');
+  const days = new Map();
+  s.bookings.filter((b) => b.type !== 'hotel').forEach((b) => {
+    const d = b.start.slice(0, 10);
+    if (!days.has(d)) days.set(d, []);
+    days.get(d).push(b);
+  });
+  return stays.map(bkRow).join('') + [...days.entries()].sort().map(([d, list]) => `
+    <div class="day-h" data-day="${d}">
+      <span class="day-dot" style="background:${dayColor(t, d)}"></span>
+      <b>Day ${dayIndex(t, d) + 1}</b><span class="muted">${fmtDate(d, { weekday: true, year: false })} · ${plural(list.length, 'plan')}</span>
+      <span class="spacer"></span><span class="day-link">Show route</span>
+    </div>
+    ${list.map(bkRow).join('')}`).join('');
+}
+
 function renderTrip() {
   const t = state.trip;
   const detail = root.querySelector('#trip-detail');
@@ -140,6 +202,7 @@ function renderTrip() {
             · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a> <span class="muted">(${esc(t.email)})</span></div>
         </div>
         <div class="row">
+          <button class="btn" id="print-trip" title="Print or save this plan as PDF">${ICON.print} Print</button>
           <button class="btn" id="edit-trip">${ICON.calendar} Reschedule</button>
           <button class="btn danger" id="del-trip">${ICON.trash} Cancel trip</button>
         </div>
@@ -155,21 +218,7 @@ function renderTrip() {
                 <a class="btn sm" style="background:rgba(255,255,255,.1);color:#fff;border-color:transparent;text-decoration:none" href="#/explore/${s.destination_id}" title="Browse ${esc(s.city)} on the map">Map</a>
                 <button class="btn sm ghost" style="color:#fff" data-rmstop="${s.destination_id}" title="Remove this stop">${ICON.trash}</button>
               </div>
-              <div class="stop-b">
-                ${s.bookings.length ? s.bookings.map((b) => {
-                  const c = bookingCost(b);
-                  return `<div class="bk">
-                    <div class="time"><b>${fmtDate(b.start, { weekday: true, year: false })}</b>${fmtTime(b.start)}–${b.start.slice(0, 10) === b.end.slice(0, 10) ? fmtTime(b.end) : fmtDate(b.end, { year: false })}</div>
-                    ${placeIcon(b.type, 30)}
-                    <div><a href="#/explore/${b.destination_id}/${b.attraction_id}" style="color:var(--ink);font-weight:600;text-decoration:none">${esc(b.name)}</a>
-                      <div class="muted small">${stars(b.rating)} ${subLabel(b)} · party of ${b.no_people}</div></div>
-                    <div class="cost">${c.value === null ? '<small>pay at venue</small>' : money(c.value)}<small>${c.value === null ? '' : c.note}</small></div>
-                    <div class="acts">
-                      <button class="btn ghost sm" data-editbk="${b.attraction_id}" title="Change time or party size">${ICON.edit}</button>
-                      <button class="btn ghost sm danger" data-rmbk="${b.attraction_id}" title="Remove booking">${ICON.trash}</button>
-                    </div></div>`;
-                }).join('') : `<div class="empty" style="padding:18px">Nothing booked in ${esc(s.city)} yet.</div>`}
-              </div>
+              <div class="stop-b">${stopBody(s, t)}</div>
             </div>`).join('') || '<div class="empty">This trip has no stops.</div>'}
           <button class="btn" id="add-stop">${ICON.plus} Add a stop</button>
         </div>
@@ -186,6 +235,7 @@ function renderTrip() {
     </div>`;
 
   detail.querySelector('#edit-trip').addEventListener('click', () => editTripForm(t, { onSaved: () => { openTrip(t.trip_id); loadList(); } }));
+  detail.querySelector('#print-trip').addEventListener('click', () => window.print());
   detail.querySelector('#del-trip').addEventListener('click', () => cancelTrip(t));
   detail.querySelector('#add-stop').addEventListener('click', () => addStopForm(t, { onSaved: () => { openTrip(t.trip_id); loadList(); } }));
   detail.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => pickPlace(t, Number(b.dataset.book))));
@@ -195,6 +245,11 @@ function renderTrip() {
     const bk = t.bookings.find((x) => x.attraction_id === Number(b.dataset.editbk));
     bookingForm({ trip: t, place: bk, booking: bk, onSaved: () => openTrip(t.trip_id) });
   }));
+  detail.querySelectorAll('.day-h').forEach((h) => {
+    h.addEventListener('click', () => focusDay(h.dataset.day));
+    h.addEventListener('mouseenter', () => focusDay(h.dataset.day, false));
+    h.addEventListener('mouseleave', () => focusDay(null, false));
+  });
   drawTripMap(t);
 }
 
@@ -214,16 +269,59 @@ function drawTripMap(t) {
   if (state.map) { state.map.remove(); state.map = null; }
   state.map = createMap(el, { minZoom: 1 });
   const group = L.featureGroup().addTo(state.map);
+  state.days = new Map();
   const pts = t.stops.map((s) => [s.latitude, s.longitude]);
-  if (pts.length > 1) L.polyline(pts, { color: '#f2644c', weight: 3, dashArray: '6 8' }).addTo(group);
+  if (pts.length > 1) L.polyline(pts, { color: '#0b3b4f', weight: 2, opacity: 0.5, dashArray: '6 8' }).addTo(group);
   t.stops.forEach((s, i) => L.marker([s.latitude, s.longitude], { icon: stopIcon(i + 1), zIndexOffset: 500 })
     .bindTooltip(`<b>${esc(s.city)}</b><br>${fmtDate(s.arrival_date)} – ${fmtDate(s.departure_date)}`).addTo(group));
-  t.bookings.filter((b) => b.latitude !== null).forEach((b) => L.marker([b.latitude, b.longitude], { icon: pinIcon(b.type, { size: 24 }) })
-    .bindTooltip(`<b>${esc(b.name)}</b><br>${fmtDate(b.start)} ${fmtTime(b.start)}`).addTo(group));
+  const located = t.bookings.filter((b) => b.latitude !== null);
+  located.filter((b) => b.type === 'hotel').forEach((b) => L.marker([b.latitude, b.longitude], { icon: pinIcon('hotel', { size: 26 }) })
+    .bindTooltip(`<b>${esc(b.name)}</b><br>Stay ${fmtDate(b.start)} – ${fmtDate(b.end)}`).addTo(group));
+  // Each day: numbered stops joined in time order, starting from that night's hotel.
+  const byDay = new Map();
+  located.filter((b) => b.type !== 'hotel').forEach((b) => {
+    const d = b.start.slice(0, 10);
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(b);
+  });
+  for (const [d, list] of byDay) {
+    const color = dayColor(t, d);
+    const layer = L.featureGroup().addTo(group);
+    const hotel = located.find((h) => h.type === 'hotel' && h.destination_id === list[0].destination_id && h.start.slice(0, 10) <= d && h.end.slice(0, 10) >= d);
+    const path = (hotel ? [hotel, ...list] : list).map((b) => [b.latitude, b.longitude]);
+    if (path.length > 1) L.polyline(path, { color, weight: 4, opacity: 0.85 }).addTo(layer);
+    list.forEach((b, i) => L.marker([b.latitude, b.longitude], {
+      icon: L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12], html: `<div class="day-pin" style="background:${color}">${i + 1}</div>` }),
+      zIndexOffset: 300,
+    }).bindTooltip(`<b>Day ${dayIndex(t, d) + 1} · ${i + 1}. ${esc(b.name)}</b><br>${fmtTime(b.start)}–${fmtTime(b.end)}`).addTo(layer));
+    state.days.set(d, layer);
+  }
+  state.tripBounds = null;
   setTimeout(() => {
     state.map.invalidateSize();
-    if (group.getLayers().length) state.map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 14 });
+    if (group.getLayers().length) {
+      state.tripBounds = group.getBounds().pad(0.2);
+      state.map.fitBounds(state.tripBounds, { maxZoom: 14 });
+    }
   }, 50);
+}
+
+/** Highlight one day's route (dim the others); zoom to it when clicked. */
+function focusDay(day, zoom = true) {
+  if (!state.days) return;
+  for (const [d, layer] of state.days) {
+    const on = !day || d === day;
+    layer.eachLayer((l) => {
+      if (l.setStyle) l.setStyle({ opacity: on ? 0.85 : 0.12 });
+      else if (l.setOpacity) l.setOpacity(on ? 1 : 0.25);
+    });
+  }
+  root.querySelectorAll('.day-h').forEach((h) => h.classList.toggle('on', h.dataset.day === day));
+  const layer = day && state.days.get(day);
+  if (zoom && layer) {
+    state.map.flyToBounds(layer.getBounds().pad(0.35), { maxZoom: 16, duration: 0.6 });
+    root.querySelector('.trip-map').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
 }
 
 async function pickPlace(trip, destinationId) {

@@ -7,6 +7,8 @@ const BASE = process.env.BASE || 'http://localhost:3000';
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale });
+  // Skip the first-visit tour so it does not cover the screens under test.
+  await page.addInitScript(() => { try { localStorage.setItem('tp-tour-done', '1'); } catch {} });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/tile|ERR_TUNNEL|net::|fonts/.test(m.text())) errors.push('console: ' + m.text()); });

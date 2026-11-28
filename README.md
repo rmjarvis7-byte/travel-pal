@@ -6,7 +6,7 @@ its hotels, restaurants and activities, add, edit, move and remove places, plan 
 book places into them, see the itinerary and cost, reschedule or cancel, and explore insights across
 all 10 tables. Every action shows the exact SQL it ran in a built-in **SQL console**.
 
-![Explore](screenshots/02-city.png)
+![Explore](screenshots/02-city.jpg)
 
 ## Problem statement
 
@@ -71,6 +71,12 @@ names. In the other 81 cities pins are approximate (scattered near the centre) a
 | 5 | **Reschedule or cancel a trip** | UPDATE, DELETE | 4 ordered UPDATEs shift trip, stops and bookings together; new trigger blocks dates that strand a stop; `DELETE trip` cascades |
 | 6 | **Insights and seasonal pricing** | Query, bulk UPDATE | `destination_traffic` view + `GROUP BY`; hidden gems with `NOT EXISTS`; `GROUP BY country HAVING` + scalar subquery; `UPDATE hotel … WHERE attraction_id IN (subquery)` |
 | 7 | **Travellers** | INSERT, UPDATE, DELETE | `UNIQUE` email with a friendly duplicate message; delete cascades to trips |
+| 8 | **What's nearby** in every place's popup | Query | Haversine distance in SQL from the `latitude`/`longitude` columns, same city, `ORDER BY metres LIMIT 5` |
+| 9 | **Day-by-day trip plan** with each day's route on the map | Query | Bookings grouped by day; click a day to see its route from that night's hotel |
+
+Also: pins merge into bubbles in busy cities, a 3-step welcome tour on first visit (replay it with the **?** button),
+loading placeholders, a print-friendly trip page (**Print** on any trip), and keyboard shortcuts:
+<kbd>/</kbd> search, <kbd>S</kbd> SQL console, <kbd>1</kbd> to <kbd>5</kbd> switch pages, <kbd>Esc</kbd> close.
 
 Also: add or remove a city, neighbourhood labels, and the **Guide** page in the app that walks
 through the features in demo order.

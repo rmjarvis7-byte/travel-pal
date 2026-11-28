@@ -8,11 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/vendor/markercluster/MarkerCluster.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#/explore" title="Travel Pal home"><img src="/brand/logo-wordmark-light.svg" alt="Travel Pal"></a>
+    <a class="brand" href="#/explore" title="Travel Pal home"><img class="brand-full" src="/brand/logo-wordmark-light.svg" alt="Travel Pal"><img class="brand-mark" src="/brand/logo-mark.svg" alt="Travel Pal"></a>
     <nav class="nav" id="nav">
       <a href="#/explore" data-view="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>Explore</span></a>
       <a href="#/trips" data-view="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg><span>Trips</span></a>
@@ -23,6 +24,7 @@
     <div class="spacer"></div>
     <div class="status">
       <span class="dot" id="db-dot"></span><span class="lbl" id="db-label">Connecting…</span>
+      <button class="tour-help" id="tour-help" title="Take the quick tour" aria-label="Take the quick tour">?</button>
       <button class="sql-toggle" id="sql-toggle" title="Show the SQL behind each click">SQL<span class="count" id="sql-count">0</span></button>
     </div>
   </header>
@@ -48,6 +50,7 @@
   <div class="toasts" id="toasts"></div>
 
   <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/vendor/markercluster/leaflet.markercluster.js"></script>
   <script src="/vendor/topojson/topojson-client.min.js"></script>
   <script type="module" src="/js/app.js"></script>
 </body>
