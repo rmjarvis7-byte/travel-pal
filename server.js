@@ -35,6 +35,7 @@ app.use('/api/attractions', require('./routes/attractions'));
 app.use('/api/trips', require('./routes/trips'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/insights', require('./routes/insights'));
+app.use('/api/osm', require('./routes/osm'));
 
 app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'No such API route.' }));
 app.use(errorMiddleware);

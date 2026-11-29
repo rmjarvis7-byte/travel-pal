@@ -135,6 +135,25 @@ const expectError = async (name, p, status, re) => {
   check('place detail lists its photos with credit and licence',
     detail.ok && Array.isArray(detail.data.photos) && detail.data.photos.every((ph) => ph.credit && ph.license && ph.source_page));
 
+  console.log('\nLive OpenStreetMap layer');
+  await expectError('real places refuse a whole-country view (zoom in)', call('GET', '/api/osm/places?s=40&w=-90&n=50&e=-70'), 400, /Zoom in/);
+  await expectError('real places check the map area', call('GET', '/api/osm/places?s=43&w=-81&n=42&e=-80'), 400, /not valid/);
+  const c = { lat: Number(lon.latitude), lng: Number(lon.longitude) };
+  const live = await call('GET', `/api/osm/places?s=${c.lat - 0.01}&w=${c.lng - 0.015}&n=${c.lat + 0.01}&e=${c.lng + 0.015}`);
+  if (live.status === 503) {
+    console.log('  - skipped: OpenStreetMap cannot be reached from here (the layer shows the same message)');
+  } else {
+    check('real places in view, marked if already in Travel Pal', live.ok && Array.isArray(live.data.places) && live.data.places.every((x) => x.ref && x.kind && 'attraction_id' in x));
+    const fresh = live.data.places.find((x) => !x.attraction_id);
+    if (fresh) {
+      const imp = await call('POST', '/api/osm/import', { destination_id: lon.destination_id, ref: fresh.ref });
+      check('add a real place to the city (4 tables, one transaction)', imp.status === 201 && imp.data.osm_ref === fresh.ref && imp.sql.some((q) => q.sql === 'COMMIT'));
+      await expectError('the same real place cannot be added twice', call('POST', '/api/osm/import', { destination_id: lon.destination_id, ref: fresh.ref }), 409, /already/);
+      if (imp.ok) await call('DELETE', `/api/attractions/${imp.data.attraction_id}`);
+    }
+  }
+  await expectError('importing needs a place from the layer', call('POST', '/api/osm/import', { destination_id: lon.destination_id, ref: 'node/1' }), 409, /no longer loaded/);
+
   console.log('\nInsights');
   for (const p of ['overview', 'leaderboard', 'hidden-gems', 'countries', 'top-travellers']) {
     const r = await call('GET', `/api/insights/${p}`);

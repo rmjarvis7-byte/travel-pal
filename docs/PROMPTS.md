@@ -57,3 +57,10 @@ Decision: no Google scraping (against Google's terms) and no paid or keyed APIs.
 comes from OpenStreetMap (Overpass API, ODbL) and photos only from Wikimedia Commons, with credit
 and licence stored per photo. Small restaurants rarely have a Commons photo, so the app falls back
 to Commons photos taken within 40 m (labelled "Taken nearby") and then to a coloured placeholder.
+
+> can we get a lot more data from openstreetmap into our interactive map
+
+Decision: both a bigger bulk import and a live layer. `npm run enrich` now covers all 91 cities with
+more kinds of places (bars, pubs, bakeries, theatres, castles, guest houses and more) and higher
+targets, turning approximate cities into real-neighbourhood cities. The map gains a **Real places**
+layer that shows what OpenStreetMap has in view, with one-click import into Travel Pal.

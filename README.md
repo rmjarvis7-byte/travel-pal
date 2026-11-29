@@ -46,7 +46,8 @@ Open **PowerShell** in this folder.
    ```powershell
    npm test
    ```
-   47 checks over every feature and error path. The test cleans up the rows it creates.
+   About 55 checks over every feature and error path (the live OpenStreetMap import checks are
+   skipped, with a note, when OpenStreetMap cannot be reached). The test cleans up the rows it creates.
 
 ### Map
 
@@ -122,21 +123,37 @@ With the app's database set up, run:
 npm run enrich
 ```
 
-It needs internet and no API keys, and takes about 5 to 10 minutes. For each of the ten real-street
-cities it:
+It needs internet and no API keys, and takes roughly 30 to 60 minutes for all 91 cities (the free
+Overpass server sets the pace). For every city it:
 
-1. asks OpenStreetMap's Overpass API for named hotels, restaurants, cafés, museums, viewpoints,
-   landmarks and parks around each neighbourhood;
+1. asks OpenStreetMap's Overpass API for named hotels, guest houses, restaurants, cafés, bars, pubs,
+   bakeries, museums, galleries, theatres, viewpoints, landmarks, castles, parks and gardens, around
+   each neighbourhood in the ten real-street cities and around the centre plus six spots 1.4 km out
+   everywhere else;
 2. gives every **generated** place in that city the identity of a real place of the same kind (name,
    street address, exact position, cuisine, opening hours, website), so existing trips and bookings
-   stay valid, then **adds** real places up to 12 hotels, 24 restaurants and 16 sights per city.
-   London, Ontario keeps its hand-made places and gains real ones;
+   stay valid, then **adds** real places up to 30 hotels, 80 places to eat and drink and 50 sights in
+   the ten real-street cities, and 15, 35 and 25 in the others. London, Ontario keeps its hand-made
+   places and gains real ones. A city whose generated places are all matched becomes a
+   *real neighbourhoods* city (`map_detail = 'placed'`), with area names from OpenStreetMap;
 3. downloads photos from **Wikimedia Commons**: the photo tagged on the place in OpenStreetMap or
-   Wikidata first, otherwise photos taken within 40 m (shown as *Taken nearby*). Files go to
-   `public/photos/`, credits and licences to `attraction_photo`, and every popup shows them.
+   Wikidata first, then (in the ten real-street cities) photos taken within 40 m, shown as
+   *Taken nearby*. Files go to `public/photos/`, credits and licences to `attraction_photo`, and every
+   popup shows them.
 
-Run it again any time: places it already matched are refreshed, not duplicated. `--city Paris`
-limits it to one city and `--dry-run` shows what it would do without writing anything. Places with no
+Run it again any time, or stop it with Ctrl+C and run it later: places it already matched are
+refreshed, not duplicated. Options: `--city Paris` (one city), `--only-placed` (just the ten
+real-street cities, about 10 minutes), `--no-photos`, `--nearby-photos-everywhere` (slower) and
+`--dry-run` (shows what it would do without writing anything).
+
+### Real places layer on the map
+
+In any city, the **Real places** button (top right of the map) shows every named hotel, restaurant,
+café, bar, museum, park and more that OpenStreetMap has in view, as small coloured dots, once you zoom
+in to street level. Places already in Travel Pal are not repeated. Click a dot for its address, hours
+and website, and **Add to Travel Pal** to insert it into the city (the same `attraction`, subtype and
+`destination_attraction` rows as adding a place by hand, in one transaction; `osm_ref` stops it being
+added twice). Answers are cached for 15 minutes to go easy on the free server. It needs internet. Places with no
 photo show a coloured placeholder. Place data © OpenStreetMap contributors (ODbL); photos by their
 authors on Wikimedia Commons under the licence shown with each one.
 
@@ -152,11 +169,13 @@ db.js                mysql2 pool, query + transaction helpers that log SQL for t
 lib/http.js          async wrapper, JSON responses, MySQL error -> friendly message
 lib/validate.js      server-side validation
 lib/sql.js           shared attraction + subtype SELECT
-routes/              destinations, attractions, trips (stops, bookings, cost), users, insights
+lib/osm.js           OpenStreetMap (Overpass) queries and place mapping, shared by enrich and the map layer
+lib/schema.js        adds the real-place columns and attraction_photo to an older database
+routes/              destinations, attractions, trips (stops, bookings, cost), users, insights, osm (live layer)
 public/              index.html, css/app.css, js/ (one module per page), brand/ (logo set)
 sql/a4_upgrade.sql   A4 schema/data upgrade
 DUMP/                travel_pal_a4_dump.sql (full database after testing)
-tools/               setup-db.js, smoke-test.js, build_upgrade_sql.py, screenshot helpers
+tools/               setup-db.js, smoke-test.js, enrich.js, dump-db.js, build_upgrade_sql.py, screenshot helpers
 docs/                PROMPTS.md, DEBUG_LOG.md, DEMO_SCRIPT.md
 screenshots/         one per screen and flow
 ```

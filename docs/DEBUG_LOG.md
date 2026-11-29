@@ -33,8 +33,11 @@ Rounds 1 to 3 were critical reviews against the rubric and as a first-time user.
 | 26 | Round 6, data realism | Placed cities had names like "The Carlton Hotel - Paris" | Generic generated names with a city suffix | Hotels and activities in placed cities take their neighbourhood instead ("The Carlton Hotel Bastille", "Bastille Art and Architecture Walk") |
 | 27 | Round 6, phone layout | The travellers table hid its buttons off the right edge on phones | Seven columns in 390 px | ID, email and date columns hidden on phones, Plan trip shrinks to its icon |
 | 28 | Round 6, first-time user | "Add to trip" listed strangers' trips first and said "no trips stop here" when a filter simply matched nothing | Date order only; one empty message for both cases | Demo trips listed first; separate "no trips match" message |
+| 29 | More OpenStreetMap data, re-run test | Running `npm run enrich` a second time added another 29 places to Austin instead of refreshing them | Once Austin gained real neighbourhoods, the second run searched around those neighbourhoods instead of the centre and ring it used the first time, so it found different places | Search spots depend on a fixed list of the ten hand-placed cities, not on `map_detail`, so every run asks the same question |
+| 30 | Real places layer, screenshot | The "OpenStreetMap ↗" link sat under the popup's close button | Both in the top-right corner | Room kept for the close button |
+| 31 | Real places layer, offline test | With OpenStreetMap unreachable, each map move waited about 20 seconds and printed a stack trace on the server | The layer used the bulk import's three retries per mirror, and every 503 was logged as a crash | One try with a 30 second limit for the layer; expected 503s are no longer logged as crashes |
 
-Error paths covered by `npm test` (47 checks): duplicate email, bad email, empty name, hotel price 0,
+Error paths covered by `npm test` (about 55 checks): duplicate email, bad email, empty name, hotel price 0,
 rating 6, latitude 95, trip with no stops, end before start, booking outside the stay (trigger),
 double booking (PK), shrinking dates past a stop (trigger), deleting a booked place (RESTRICT),
 duplicate city (UNIQUE), removing a city that trips visit, percent change out of range, unknown and

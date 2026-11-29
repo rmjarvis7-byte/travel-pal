@@ -735,3 +735,19 @@ a.btn, a.btn:hover { text-decoration: none; }
 
 .leaflet-popup-close-button { z-index: 3; top: 8px !important; right: 8px !important; width: 24px !important; height: 24px !important; border-radius: 50%; background: rgba(255,255,255,.92) !important; color: var(--ink) !important; font: 18px/22px Inter, sans-serif !important; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
 .pop-hero { height: 136px; }
+
+/* Real places (OpenStreetMap) layer ------------------------------------- */
+.osm-ctl { background: #fff; border: 0 !important; box-shadow: var(--shadow) !important; border-radius: 10px !important; overflow: hidden; max-width: 230px; }
+.osm-btn { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: #fff; padding: 7px 11px; font: 600 12px Inter, sans-serif; color: var(--ink); cursor: pointer; }
+.osm-btn:hover { background: var(--sand); }
+.osm-btn.on { background: var(--ink); color: #fff; }
+.osm-btn .dot3 { display: inline-flex; gap: 2px; }
+.osm-btn .dot3 i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid #fff; }
+.osm-btn .dot3 i:nth-child(1) { background: var(--hotel); } .osm-btn .dot3 i:nth-child(2) { background: var(--restaurant); } .osm-btn .dot3 i:nth-child(3) { background: var(--activity); }
+.osm-status { padding: 6px 11px 8px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--sand-2); line-height: 1.4; }
+.osm-status b { color: var(--ink); }
+.osm-status .linkish { border: 0; background: none; padding: 0; color: var(--teal-d); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
+.osm-dot { cursor: pointer; }
+.osm-pop h3 { margin-top: 8px; }
+.osm-pop code { font-size: 10px; }
+.osm-pop .row { padding-right: 24px; }

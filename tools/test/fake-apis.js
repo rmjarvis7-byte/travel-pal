@@ -46,6 +46,8 @@ http.createServer((req, res) => {
       const centres = [...q.matchAll(/around:\d+,([-\d.]+),([-\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
       const uniq = [...new Map(centres.map((c) => [c.join(), c])).values()];
       const all = [];
+      const bb = q.match(/\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\)/);
+      if (!uniq.length && bb) return send(res, { elements: elements(...bb.slice(1).map(Number)) }); // live layer bbox query
       uniq.forEach(([lat, lon], k) => {
         const d = 0.005;
         for (const el of elements(lat - d, lon - d, lat + d, lon + d)) if (Math.abs(el.id) % uniq.length === k % uniq.length) all.push(el);

@@ -7,6 +7,7 @@ import {
 } from './ui.js';
 import { createMap, pinIcon, cityIcon } from './map.js';
 import { placeForm, addToTrip, newTripForm, cityForm } from './dialogs.js';
+import { createOsmLayer } from './osmlayer.js';
 
 const isShowcase = (d) => d && d.city === 'London' && d.country === 'Canada';
 const isPlaced = (d) => d && d.map_detail === 'placed';
@@ -61,6 +62,7 @@ export function mountExplore(el) {
   state.nearbyLayer = L.layerGroup().addTo(state.map);
   state.areaLayer = L.layerGroup().addTo(state.map);
   state.map.on('click', onMapClick);
+  state.osm = createOsmLayer(state.map, { getCity: () => state.city, onImported: (row) => reloadCity(row.attraction_id) });
 
   typeahead(root.querySelector('#city-search'), {
     fetcher: async (q) => {
@@ -171,6 +173,7 @@ async function openCity(id, focusId) {
   note.textContent = 'Pins in this city are placed approximately near the centre (not on their real streets). Use “Move pin” to fix one, or try a city marked PLACED.';
   state.map.flyTo([city.latitude, city.longitude], 13, { duration: 0.8 });
   renderCitySidebar();
+  state.osm.setVisible(true);
   await loadPlaces();
   const b = state.placeLayer.getBounds();
   if (!focusId && b.isValid()) state.map.flyToBounds(b.pad(0.12), { maxZoom: 15, duration: 0.6 });
@@ -205,6 +208,7 @@ function closeCity() {
   state.markers.clear();
   root.querySelector('#legend').classList.add('hidden');
   root.querySelector('#map-note').classList.add('hidden');
+  state.osm.setVisible(false);
   drawCities();
   state.map.flyTo([30, 0], 2, { duration: 0.8 });
   renderWorldSidebar();
