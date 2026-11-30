@@ -393,20 +393,22 @@ GROUP BY d.destination_id, d.city, d.country;
 
 -- ---------------------------------------------------------------------
 -- 6. Real-place details and photos (filled by `npm run enrich`, which pulls
---    OpenStreetMap places and Wikimedia Commons photos for the cities with
---    real neighbourhoods). Empty until that runs; the app works either way.
+--    OpenStreetMap places and Wikimedia Commons photo links). Photos are
+--    downloaded only when first viewed. Empty until that runs; the app works either way.
 -- ---------------------------------------------------------------------
 ALTER TABLE attraction
     ADD COLUMN osm_ref        VARCHAR(30)  NULL,
     ADD COLUMN street_address VARCHAR(150) NULL,
     ADD COLUMN website        VARCHAR(255) NULL,
     ADD COLUMN opening_hours  VARCHAR(255) NULL,
+    ADD COLUMN photos_checked_at DATETIME  NULL,  -- when Commons was last asked for photos taken nearby
     ADD CONSTRAINT uq_attraction_osm_ref UNIQUE (osm_ref);
 
 CREATE TABLE attraction_photo (
     photo_id      INT AUTO_INCREMENT PRIMARY KEY,
     attraction_id INT          NOT NULL,
-    file_path     VARCHAR(255) NOT NULL,
+    file_path     VARCHAR(255) NOT NULL,      -- local copy, made the first time someone views it
+    image_url     VARCHAR(500) NULL,          -- where to fetch it from (Wikimedia Commons thumbnail)
     credit        VARCHAR(255) NOT NULL,
     license       VARCHAR(100) NOT NULL,
     source_page   VARCHAR(500) NOT NULL,

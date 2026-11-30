@@ -10,7 +10,8 @@
     "test": "node tools/smoke-test.js",
     "setup-db": "node tools/setup-db.js",
     "enrich": "node tools/enrich.js",
-    "dump": "node tools/dump-db.js"
+    "dump": "node tools/dump-db.js",
+    "clear-photos": "node tools/clear-photos.js"
   },
   "engines": {
     "node": ">=18"

@@ -7,6 +7,7 @@ const { query, transaction } = require('../db');
 const { wrap, send, HttpError } = require('../lib/http');
 const { ATTRACTION_SELECT } = require('../lib/sql');
 const v = require('../lib/validate');
+const { lookupNearby } = require('../lib/photos');
 
 const TYPES = ['hotel', 'restaurant', 'activity'];
 
@@ -136,6 +137,32 @@ router.get('/:id', wrap(async (req, res) => {
     FROM attraction_photo WHERE attraction_id = ?
     ORDER BY nearby, sort_order`, [id]);
   send(res, { ...a, bookings: n, recent_bookings: trips, photos });
+}));
+
+// GET /api/attractions/:id/photos  -> the place's photos. The first time a place
+// with a real position is opened, Commons is asked once for photos taken within
+// 40 m of it (the answer, even "none", is remembered in photos_checked_at).
+router.get('/:id/photos', wrap(async (req, res) => {
+  const id = v.int(req.params.id, 'Attraction id');
+  const [a] = await query(res.locals.sql, `SELECT a.attraction_id, a.latitude, a.longitude, a.osm_ref, a.photos_checked_at, d.map_detail
+    FROM attraction a
+    JOIN destination_attraction da ON da.attraction_id = a.attraction_id
+    JOIN destination d ON d.destination_id = da.destination_id
+    WHERE a.attraction_id = ?`, [id]);
+  if (!a) throw new HttpError(404, 'Place not found.');
+  const list = () => query(res.locals.sql, `SELECT photo_id, file_path, credit, license, source_page, nearby
+    FROM attraction_photo WHERE attraction_id = ? ORDER BY nearby, sort_order`, [id]);
+  let photos = await list();
+  // Approximate pins are not real positions, so photos "nearby" would be of somewhere else.
+  const real = a.latitude !== null && (a.osm_ref || a.map_detail === 'placed');
+  if (!photos.length && !a.photos_checked_at && real) {
+    try {
+      await lookupNearby((sql, params) => query(res.locals.sql, sql, params), a);
+      await query(res.locals.sql, 'UPDATE attraction SET photos_checked_at = NOW() WHERE attraction_id = ?', [id]);
+      photos = await list();
+    } catch { /* Commons unreachable: try again next time */ }
+  }
+  send(res, photos);
 }));
 
 function readCommon(b) {

@@ -64,12 +64,13 @@ export function mountGuide(el) {
     <div class="card"><div class="card-b" style="padding-top:16px;line-height:1.6">
       <code>npm run enrich</code> fills all 91 cities with real hotels, restaurants, cafés, bars and sights from
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (© OpenStreetMap contributors, ODbL),
-      and downloads photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>.
+      and records photo links from <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>.
+      A photo is downloaded only the first time someone opens its place.
       Every photo shows its author and licence in the place's popup, with a link to its Commons page; photos marked
       <b>Taken nearby</b> were taken within 40 m of the place rather than of the place itself. Generated places that
       already had bookings keep their bookings and take the identity of a real place of the same kind.
-      Places without a photo show a coloured placeholder. Photos are stored in <code>public/photos</code> and listed in
-      the <code>attraction_photo</code> table.
+      Places without a photo show a coloured placeholder. Photo links, credits and licences are in the
+      <code>attraction_photo</code> table; downloaded copies are kept in <code>public/photos</code>.
       <p style="margin:10px 0 0">In any city, the <b>Real places</b> button on the map shows every named place OpenStreetMap
       has in view once you zoom in to street level. Click a dot and <b>Add to Travel Pal</b> to insert it
       (one transaction over <code>attraction</code>, its subtype table and <code>destination_attraction</code>;

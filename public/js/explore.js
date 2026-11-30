@@ -331,7 +331,7 @@ function drawPlaces() {
     if (p.latitude === null) continue;
     const m = L.marker([p.latitude, p.longitude], { icon: pinIcon(p.type), riseOnHover: true, title: p.name, ptype: p.type });
     m.bindPopup(() => popupHtml(p), { maxWidth: 320, minWidth: 300, autoPanPaddingTopLeft: [20, 60] });
-    m.on('popupopen', (e) => { wirePopup(e.popup, p); loadNearby(e.popup, p); if (p.photo) loadPhotos(e.popup, p); });
+    m.on('popupopen', (e) => { wirePopup(e.popup, p); loadNearby(e.popup, p); loadPhotos(e.popup, p); });
     m.on('popupclose', () => state.nearbyLayer.clearLayers());
     m.on('mouseover', () => hl(p.attraction_id, true));
     m.on('mouseout', () => hl(p.attraction_id, false));
@@ -420,18 +420,30 @@ function relayout(popup) {
 async function loadPhotos(popup, p) {
   const hero = popup.getElement()?.querySelector('[data-hero]');
   if (!hero) return;
-  const d = await get(`/api/attractions/${p.attraction_id}`).catch(() => null);
-  const photos = d?.photos || [];
-  if (!photos.length) { hero.querySelector('.cap')?.remove(); return; }
+  // Photos come from Wikimedia Commons the first time anyone opens this place.
+  let photos = await get(`/api/attractions/${p.attraction_id}/photos`).catch(() => []);
+  const placeholder = () => {
+    hero.className = `pop-hero ph-${p.type}`;
+    hero.innerHTML = `<div class="ph-ico">${ICON[p.type]}</div><div class="ph-txt">${esc(kindLine(p))}</div>`;
+    relayout(popup);
+  };
+  if (!photos.length) { if (p.photo) placeholder(); return; }
+  if (!p.photo) p.photo = photos[0].file_path; // list thumbnails pick it up on the next reload
   let i = 0;
   const show = () => {
     const ph = photos[i];
+    hero.className = 'pop-hero';
     hero.innerHTML = `<img src="${esc(ph.file_path)}" alt="Photo of ${esc(p.name)}">
       ${photos.length > 1 ? `<button class="ph-nav prev" aria-label="Previous photo">‹</button><button class="ph-nav next" aria-label="Next photo">›</button><span class="ph-count">${i + 1}/${photos.length}</span>` : ''}
       ${ph.nearby ? '<span class="ph-near">Taken nearby</span>' : ''}
       <div class="cap"><a href="${esc(ph.source_page)}" target="_blank" rel="noopener">${esc(ph.credit)}</a> · ${esc(ph.license)} · Wikimedia Commons</div>`;
     hero.querySelector('.prev')?.addEventListener('click', (e) => { e.stopPropagation(); i = (i + photos.length - 1) % photos.length; show(); });
     hero.querySelector('.next')?.addEventListener('click', (e) => { e.stopPropagation(); i = (i + 1) % photos.length; show(); });
+    // Commons unreachable or the file is gone: drop that photo.
+    hero.querySelector('img').addEventListener('error', () => {
+      photos = photos.filter((x) => x !== ph);
+      if (!photos.length) placeholder(); else { i %= photos.length; show(); }
+    });
   };
   show();
   relayout(popup);

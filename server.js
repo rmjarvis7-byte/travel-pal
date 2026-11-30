@@ -4,6 +4,7 @@ const path = require('path');
 const express = require('express');
 const { pool } = require('./db');
 const { errorMiddleware } = require('./lib/http');
+const { cachePhoto } = require('./lib/photos');
 
 const app = express();
 app.use(express.json({ limit: '100kb' }));
@@ -28,8 +29,20 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Downloaded place photos (npm run enrich); fine if the folder is empty.
+// Place photos already downloaded (public/photos); fine if the folder is empty.
 app.use('/photos', express.static(path.join(__dirname, 'public', 'photos'), { maxAge: '7d' }));
+// A photo not downloaded yet: fetch it from Wikimedia Commons now, keep the copy, serve it.
+app.get('/photos/:file', async (req, res) => {
+  if (!/^\d+-\d+\.jpg$/.test(req.params.file)) return res.status(404).end();
+  try {
+    const [rows] = await pool.query('SELECT image_url FROM attraction_photo WHERE file_path = ?', [`/photos/${req.params.file}`]);
+    if (!rows[0]?.image_url) return res.status(404).end();
+    const file = await cachePhoto(req.params.file, rows[0].image_url);
+    res.set('Cache-Control', 'public, max-age=604800').type('jpg').sendFile(file);
+  } catch {
+    res.status(502).end();
+  }
+});
 app.use('/api/destinations', require('./routes/destinations'));
 app.use('/api/attractions', require('./routes/attractions'));
 app.use('/api/trips', require('./routes/trips'));

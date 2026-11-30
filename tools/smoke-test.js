@@ -134,6 +134,10 @@ const expectError = async (name, p, status, re) => {
   const detail = await call('GET', `/api/attractions/${one.attraction_id}`);
   check('place detail lists its photos with credit and licence',
     detail.ok && Array.isArray(detail.data.photos) && detail.data.photos.every((ph) => ph.credit && ph.license && ph.source_page));
+  const onDemand = await call('GET', `/api/attractions/${one.attraction_id}/photos`);
+  check('photos on demand: list with credit and licence (asks Commons once per place)', onDemand.ok && Array.isArray(onDemand.data) && onDemand.data.every((ph) => ph.credit && ph.license));
+  const missing = await fetch(`${BASE}/photos/999999999-0.jpg`);
+  check('a photo nobody has recorded is a 404, not a download', missing.status === 404);
 
   console.log('\nLive OpenStreetMap layer');
   await expectError('real places refuse a whole-country view (zoom in)', call('GET', '/api/osm/places?s=40&w=-90&n=50&e=-70'), 400, /Zoom in/);

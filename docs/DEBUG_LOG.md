@@ -36,8 +36,9 @@ Rounds 1 to 3 were critical reviews against the rubric and as a first-time user.
 | 29 | More OpenStreetMap data, re-run test | Running `npm run enrich` a second time added another 29 places to Austin instead of refreshing them | Once Austin gained real neighbourhoods, the second run searched around those neighbourhoods instead of the centre and ring it used the first time, so it found different places | Search spots depend on a fixed list of the ten hand-placed cities, not on `map_detail`, so every run asks the same question |
 | 30 | Real places layer, screenshot | The "OpenStreetMap ↗" link sat under the popup's close button | Both in the top-right corner | Room kept for the close button |
 | 31 | Real places layer, offline test | With OpenStreetMap unreachable, each map move waited about 20 seconds and printed a stack trace on the server | The layer used the bulk import's three retries per mirror, and every 503 was logged as a crash | One try with a 30 second limit for the layer; expected 503s are no longer logged as crashes |
+| 32 | Full import on the user's PC | After 42 of 91 cities, `public/photos` held 3,469 photos (847 MB) and Wikimedia started refusing downloads (HTTP 429) | The import downloaded every photo up front, most of them for places nobody would open | The import stores Commons links only; the server downloads a photo the first time it is viewed and looks for nearby photos the first time a place is opened; `npm run clear-photos` frees the old copies |
 
-Error paths covered by `npm test` (about 55 checks): duplicate email, bad email, empty name, hotel price 0,
+Error paths covered by `npm test` (about 57 checks): duplicate email, bad email, empty name, hotel price 0,
 rating 6, latitude 95, trip with no stops, end before start, booking outside the stay (trigger),
 double booking (PK), shrinking dates past a stop (trigger), deleting a booked place (RESTRICT),
 duplicate city (UNIQUE), removing a city that trips visit, percent change out of range, unknown and

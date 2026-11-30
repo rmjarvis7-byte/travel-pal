@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * npm run enrich [-- --city Paris] [-- --only-placed] [-- --no-photos]
- *                [-- --nearby-photos-everywhere] [-- --dry-run]
+ *                [-- --nearby-photos] [-- --download-photos] [-- --dry-run]
  *
  * Fills Travel Pal's cities with real places from OpenStreetMap:
  *   1. Pulls real hotels, guest houses, restaurants, cafes, bars, pubs, bakeries,
@@ -13,20 +13,20 @@
  *      below. A city whose generated places are all matched becomes a
  *      "real neighbourhoods" city on the map. The showcase city (London, Ontario)
  *      keeps its hand-made places and only gains real ones.
- *   3. Downloads photos from Wikimedia Commons (the OSM wikidata,
- *      wikimedia_commons and image tags; in the ten original real-street cities
- *      also Commons photos taken within 40 m, marked "nearby") into
- *      public/photos/ and records credit and licence in attraction_photo.
+ *   3. Records photo links from Wikimedia Commons (the OSM wikidata,
+ *      wikimedia_commons and image tags) with credit and licence in
+ *      attraction_photo. Nothing is downloaded: the app fetches each photo the
+ *      first time it is viewed, and looks for Commons photos taken within 40 m
+ *      of a place the first time its popup opens.
  *
  * No API keys. Safe to run again or to stop half-way: places already matched
  * (osm_ref) are refreshed, not duplicated. Needs internet; uses .env for MySQL.
  */
 require('dotenv').config();
-const fs = require('fs');
-const path = require('path');
 const mysql = require('mysql2/promise');
 const { ensurePhotoSchema } = require('../lib/schema');
 const osm = require('../lib/osm');
+const { commonsFileFromTag, commonsInfo, commonsNear, savePhotoLink, cachePhoto } = require('../lib/photos');
 
 const { http, overpass, spotQuery, normalise, details, insertPlace, dist, clip, sleep } = osm;
 
@@ -35,12 +35,11 @@ const opt = (name) => { const i = args.indexOf(`--${name}`); return i >= 0 ? (ar
 const ONLY_CITY = opt('city');
 const ONLY_PLACED = !!opt('only-placed');
 const NO_PHOTOS = !!opt('no-photos');
-const NEARBY_EVERYWHERE = !!opt('nearby-photos-everywhere');
+const NEARBY_NOW = !!opt('nearby-photos');
+const DOWNLOAD = !!opt('download-photos');
 const DRY = !!opt('dry-run');
 
 const WIKIDATA = process.env.WIKIDATA_API || 'https://www.wikidata.org/w/api.php';
-const COMMONS = process.env.COMMONS_API || 'https://commons.wikimedia.org/w/api.php';
-const PHOTO_DIR = path.join(__dirname, '..', 'public', 'photos');
 
 // How many places each city should end up with.
 const TARGET_PLACED = { hotel: 30, restaurant: 80, activity: 50 }; // the cities with real neighbourhoods
@@ -146,59 +145,6 @@ async function wikidata(ids) {
   return out;
 }
 
-function commonsFileFromTag(t) {
-  const w = t.wikimedia_commons || '';
-  if (/^File:/i.test(w)) return w.replace(/^File:/i, '');
-  const img = t.image || '';
-  const m = img.match(/commons\.wikimedia\.org\/wiki\/File:(.+)$/i) || img.match(/^File:(.+)$/i);
-  return m ? decodeURIComponent(m[1]) : null;
-}
-
-const strip = (html) => (html || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-
-async function commonsInfo(files) {
-  const out = new Map();
-  for (let i = 0; i < files.length; i += 40) {
-    const chunk = files.slice(i, i + 40);
-    const q = new URLSearchParams({ action: 'query', titles: chunk.map((f) => `File:${f}`).join('|'), prop: 'imageinfo', iiprop: 'url|extmetadata|mime', iiurlwidth: '640', format: 'json' });
-    const data = await http(`${COMMONS}?${q}`).catch(() => ({}));
-    const norm = new Map((data.query?.normalized || []).map((n) => [n.to, n.from]));
-    for (const p of Object.values(data.query?.pages || {})) {
-      const ii = p.imageinfo?.[0];
-      if (!ii || !/jpeg|png/.test(ii.mime || 'image/jpeg')) continue;
-      const m = ii.extmetadata || {};
-      const key = (norm.get(p.title) || p.title).replace(/^File:/, '');
-      out.set(key, {
-        url: ii.thumburl || ii.url,
-        page: ii.descriptionurl,
-        credit: clip(strip(m.Artist?.value) || 'Unknown author', 200),
-        license: clip(strip(m.LicenseShortName?.value) || 'see source', 100),
-      });
-    }
-    await sleep(300);
-  }
-  return out;
-}
-
-async function commonsNear(lat, lon) {
-  const q = new URLSearchParams({ action: 'query', list: 'geosearch', gscoord: `${lat}|${lon}`, gsradius: '40', gsnamespace: '6', gslimit: '3', format: 'json' });
-  const data = await http(`${COMMONS}?${q}`).catch(() => ({}));
-  return (data.query?.geosearch || []).map((g) => g.title.replace(/^File:/, '')).filter((f) => /\.(jpe?g|png)$/i.test(f));
-}
-
-async function savePhoto(db, attractionId, n, info, nearby) {
-  const file = `${attractionId}-${n}.jpg`;
-  const rel = `/photos/${file}`;
-  if (!DRY) {
-    const dest = path.join(PHOTO_DIR, file);
-    if (!fs.existsSync(dest)) fs.writeFileSync(dest, await http(info.url, { type: 'buffer' }));
-    await db.query(`INSERT INTO attraction_photo (attraction_id, file_path, credit, license, source_page, nearby, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON DUPLICATE KEY UPDATE credit = VALUES(credit), license = VALUES(license), source_page = VALUES(source_page), nearby = VALUES(nearby)`,
-    [attractionId, rel, info.credit, info.license, info.page, nearby, n]);
-  }
-}
-
 // ---------------------------------------------------------------- one city
 async function enrichCity(db, d, stats) {
   const showcase = d.city === 'London' && d.country === 'Canada';
@@ -281,9 +227,10 @@ async function enrichCity(db, d, stats) {
   }
   if (NO_PHOTOS) return;
 
-  // Photos: tagged Commons files and Wikidata images first, then (original real-street
-  // cities only, unless asked) Commons photos taken within 40 m.
-  const nearbyToo = placed || NEARBY_EVERYWHERE;
+  // Photos: links only (credit, licence, Commons thumbnail URL). The app downloads each
+  // photo the first time someone views it, and looks for photos taken within 40 m of a
+  // place the first time its popup opens. --nearby-photos does that lookup now instead,
+  // and --download-photos downloads every photo now (for an offline copy).
   const max = placed ? MAX_PHOTOS : MAX_PHOTOS_OTHER;
   const all = await cityPlaces(db, d.destination_id);
   const tagged = new Map(chosen.filter((x) => x.id).map((x) => [x.id, x.c]));
@@ -291,37 +238,37 @@ async function enrichCity(db, d, stats) {
   const done = new Map(have.map((h) => [h.attraction_id, h.n]));
   const wanted = new Map();
   for (const p of all) {
-    if ((done.get(p.attraction_id) || 0) >= max || p.latitude === null) continue;
     const c = tagged.get(p.attraction_id);
     const files = [];
     if (c) {
       const f = commonsFileFromTag(c.tags); if (f) files.push(f);
       const w = wd.get(c.tags.wikidata); if (w?.image && !files.includes(w.image)) files.push(w.image);
     }
-    if (files.length || nearbyToo) wanted.set(p.attraction_id, { p, files, nearby: [] });
+    if (files.length || (NEARBY_NOW && !done.get(p.attraction_id) && p.latitude !== null)) wanted.set(p.attraction_id, { p, files, nearby: [] });
   }
-  if (nearbyToo) {
+  if (NEARBY_NOW) {
     for (const v of wanted.values()) {
-      if (v.files.length >= 2 || (done.get(v.p.attraction_id) || 0) > 0) continue;
-      v.nearby = (await commonsNear(v.p.latitude, v.p.longitude)).filter((f) => !v.files.includes(f)).slice(0, max - v.files.length);
-      await sleep(150);
+      if (v.files.length) continue;
+      v.nearby = await commonsNear(v.p.latitude, v.p.longitude).catch(() => []);
+      await sleep(200);
     }
   }
-  const info = await commonsInfo([...new Set([...wanted.values()].flatMap((v) => [...v.files, ...v.nearby]))]);
-  fs.mkdirSync(PHOTO_DIR, { recursive: true });
+  const info = await commonsInfo([...new Set([...wanted.values()].flatMap((v) => [...v.files, ...v.nearby]))]).catch((e) => { log(`  Commons not reachable (${e.message}), photo links skipped`); return new Map(); });
   let got = 0;
   for (const [id, v] of wanted) {
-    let n = done.get(id) || 0;
+    let n = 0; // tagged photos take the first slots; re-runs update them in place
     for (const [list, nearby] of [[v.files, false], [v.nearby, true]]) {
       for (const f of list) {
         const meta = info.get(f.replace(/_/g, ' ')) || info.get(f);
         if (!meta || n >= max) continue;
-        try { await savePhoto(db, id, n, meta, nearby); n++; got++; stats.photos++; if (nearby) stats.nearby++; } catch (e) { log(`  photo for #${id} failed: ${e.message}`); }
-        await sleep(100);
+        await savePhotoLink((sql, params) => db.query(sql, params), id, n, meta, nearby);
+        if (DOWNLOAD) { try { await cachePhoto(`${id}-${n}.jpg`, meta.url); await sleep(250); } catch (e) { log(`  photo for #${id} failed: ${e.message}`); } }
+        n++; got++; stats.photos++; if (nearby) stats.nearby++;
       }
     }
+    if (NEARBY_NOW && v.nearby !== undefined) await db.query('UPDATE attraction SET photos_checked_at = NOW() WHERE attraction_id = ?', [id]);
   }
-  log(`  ${got} photos saved`);
+  log(`  ${got} photo links saved${DOWNLOAD ? ' and downloaded' : ''}`);
 }
 
 // ---------------------------------------------------------------- main
@@ -348,7 +295,7 @@ async function enrichCity(db, d, stats) {
     }
     const mins = Math.round((Date.now() - started) / 60000);
     log(`\nDone in ${mins} min. ${stats.renamed} generated places now show real places, ${stats.added} real places added, ${stats.refreshed} refreshed.`);
-    log(`${stats.upgraded} more cities now have real neighbourhoods. ${stats.photos} photos saved to public/photos (${stats.nearby} taken nearby).`);
+    log(`${stats.upgraded} more cities now have real neighbourhoods. ${stats.photos} photo links saved (${stats.nearby} taken nearby); photos download when first viewed.`);
     if (stats.failed) log(`${stats.failed} cities failed (usually a busy Overpass server); run it again to retry them.`);
     log('Place data © OpenStreetMap contributors (ODbL). Photos: Wikimedia Commons, credits in the app.');
   } catch (e) {

@@ -64,3 +64,9 @@ Decision: both a bigger bulk import and a live layer. `npm run enrich` now cover
 more kinds of places (bars, pubs, bakeries, theatres, castles, guest houses and more) and higher
 targets, turning approximate cities into real-neighbourhood cities. The map gains a **Real places**
 layer that shows what OpenStreetMap has in view, with one-click import into Travel Pal.
+
+> is there a way we can pull images as they are needed, rather than all preemptively?
+
+Decision: yes. The import now stores each photo's Commons link, credit and licence; the server
+downloads a photo the first time it is viewed and caches it, and looks for "taken nearby" photos the
+first time a place is opened.
