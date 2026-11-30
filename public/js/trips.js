@@ -2,7 +2,7 @@
 // and every edit (reschedule, stops, bookings, cancel).
 import {
   get, del, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, subLabel, confirmBox, plural,
-  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays, emptyState, placeThumb,
+  fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays, emptyState, placeThumb, idFrom, tripSeg, citySlug, placeSeg,
 } from './ui.js';
 import { createMap, pinIcon, stopIcon } from './map.js';
 import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
@@ -52,8 +52,8 @@ export async function showTrips(params = [], query = {}) {
     syncWhen();
     await loadList();
   }
-  const id = Number(params[0]);
-  if (id) openTrip(id);
+  const id = idFrom(params[0]); // "homecoming-weekend-3001" or an old "3001"
+  if (id) openTrip(id, { link: true });
   else if (!state.trip) {
     const first = (!state.q && !state.city && !state.userId && demoTrips?.[0]) || state.trips[0];
     if (first) openTrip(first.trip_id); else renderEmptyDetail();
@@ -124,7 +124,7 @@ function renderEmptyDetail() {
   root.querySelector('#trip-detail').innerHTML = `<div class="empty" style="padding-top:120px"><img src="/brand/logo-mark.svg" alt=""><h2>No trip selected</h2><p>Pick a trip on the left or plan a new one.</p></div>`;
 }
 
-async function openTrip(id) {
+async function openTrip(id, { link = false } = {}) {
   const detail = root.querySelector('#trip-detail');
   if (!state.trip || state.trip.trip_id !== id) detail.innerHTML = skeleton(0, 'detail');
   try {
@@ -133,6 +133,11 @@ async function openTrip(id) {
     trip.cost = cost;
     renderTrip();
     renderList();
+    if (link && location.hash.startsWith('#/trips/')) {
+      const q = location.hash.split('?')[1];
+      const h = `#/trips/${tripSeg(trip)}${q ? `?${q}` : ''}`;
+      if (location.hash !== h) history.replaceState(null, '', h);
+    }
   } catch (e) {
     detail.innerHTML = emptyState({ title: 'Trip not found', text: `Trip #${id} may have been cancelled. Pick another trip on the left.`, pad: 120 });
     state.trip = null;

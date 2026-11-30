@@ -3,7 +3,7 @@
 // places; book any place onto a trip.
 import {
   get, del, patch, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, priceLabel, subLabel,
-  confirmBox, plural, typeahead, fmtRange, skeleton, emptyState, placeThumb, kindLine,
+  confirmBox, plural, typeahead, fmtRange, skeleton, emptyState, placeThumb, kindLine, citySlug, placeSeg, idFrom,
 } from './ui.js';
 import { createMap, pinIcon, cityIcon } from './map.js';
 import { placeForm, addToTrip, newTripForm, cityForm } from './dialogs.js';
@@ -77,13 +77,19 @@ export function mountExplore(el) {
     emptyText: 'No city matches. You can add one from the world view.',
   });
 
-  loadCities();
+  state.citiesLoaded = loadCities();
 }
 
-/** Called by the router: #/explore or #/explore/<destination_id>[/<attraction_id>] */
-export function showExplore(params = []) {
+/** Called by the router: #/explore or #/explore/<city>[/<place>], where <city> is
+ *  "london-canada" (or an old numeric id) and <place> is "royal-ontario-museum-181" (or "181"). */
+export async function showExplore(params = []) {
   setTimeout(() => state.map.invalidateSize(), 0);
-  const [cityId, placeId] = params.map(Number);
+  let cityId = /^\d+$/.test(params[0] || '') ? Number(params[0]) : null;
+  if (params[0] && !cityId) {
+    await state.citiesLoaded;
+    cityId = state.cities.find((d) => citySlug(d) === params[0])?.destination_id ?? -1; // -1: unknown name, shows "not found"
+  }
+  const placeId = idFrom(params[1]);
   if (cityId && (!state.city || state.city.destination_id !== cityId)) openCity(cityId, placeId);
   else if (cityId && placeId) focusPlace(placeId);
   else if (!cityId && state.city) closeCity();
@@ -107,7 +113,7 @@ function drawCities() {
   for (const d of state.cities) {
     const m = L.marker([d.latitude, d.longitude], { icon: cityIcon(d, isShowcase(d)), riseOnHover: true, zIndexOffset: isShowcase(d) ? 1000 : 0 })
       .bindTooltip(`<b>${esc(d.city)}</b>, ${esc(d.country)}<br>${d.hotels} hotels · ${d.restaurants} restaurants · ${d.activities} activities`, { direction: 'top', offset: [0, -10] })
-      .on('click', () => (location.hash = `#/explore/${d.destination_id}`));
+      .on('click', () => (location.hash = `#/explore/${citySlug(d)}`));
     state.cityLayer.addLayer(m);
   }
 }
@@ -143,7 +149,7 @@ function renderWorldSidebar() {
       <h3 style="margin:20px 0 8px">Most visited</h3>
     </div>
     ${popular.map((d) => `
-      <div class="place" data-city="${d.destination_id}">
+      <div class="place" data-city="${citySlug(d)}">
         <div class="ico" style="background:var(--sand-2);color:var(--ink)">${ICON.pin}</div>
         <div class="grow"><div class="name">${esc(d.city)}</div><div class="meta">${esc(d.country)} · ${d.attractions} places</div></div>
         <div class="price">${d.trips}<small>trips</small></div>
@@ -151,7 +157,7 @@ function renderWorldSidebar() {
     <div class="pad">
       <button class="btn" id="add-city">${ICON.plus} Add a city to the map</button>
     </div>`;
-  side.querySelector('#showcase-card')?.addEventListener('click', () => (location.hash = `#/explore/${showcase.destination_id}`));
+  side.querySelector('#showcase-card')?.addEventListener('click', () => (location.hash = `#/explore/${citySlug(showcase)}`));
   side.querySelectorAll('[data-city]').forEach((el) => el.addEventListener('click', () => (location.hash = `#/explore/${el.dataset.city}`)));
   side.querySelector('#add-city').addEventListener('click', () => setMode('add-city'));
 }
@@ -166,6 +172,7 @@ async function openCity(id, focusId) {
     return;
   }
   state.city = city;
+  setUrl();
   state.cityLayer.clearLayers();
   root.querySelector('#legend').classList.remove('hidden');
   const note = root.querySelector('#map-note');
@@ -331,8 +338,8 @@ function drawPlaces() {
     if (p.latitude === null) continue;
     const m = L.marker([p.latitude, p.longitude], { icon: pinIcon(p.type), riseOnHover: true, title: p.name, ptype: p.type });
     m.bindPopup(() => popupHtml(p), { maxWidth: 320, minWidth: 300, autoPanPaddingTopLeft: [20, 60] });
-    m.on('popupopen', (e) => { wirePopup(e.popup, p); loadNearby(e.popup, p); loadPhotos(e.popup, p); });
-    m.on('popupclose', () => state.nearbyLayer.clearLayers());
+    m.on('popupopen', (e) => { wirePopup(e.popup, p); loadNearby(e.popup, p); loadPhotos(e.popup, p); setUrl(p); });
+    m.on('popupclose', () => { state.nearbyLayer.clearLayers(); setUrl(); });
     m.on('mouseover', () => hl(p.attraction_id, true));
     m.on('mouseout', () => hl(p.attraction_id, false));
     state.placeLayer.addLayer(m);
@@ -396,6 +403,13 @@ function clusterIcon(cluster) {
     iconSize: [s, s],
     html: `<div class="cluster" style="width:${s}px;height:${s}px;background:conic-gradient(${stops})"><span>${total}</span></div>`,
   });
+}
+
+/** Show the readable link for the open city (and place) without adding a history step. */
+function setUrl(place = null) {
+  if (!state.city || !location.hash.startsWith('#/explore')) return;
+  const h = `#/explore/${citySlug(state.city)}${place ? `/${placeSeg(place)}` : ''}`;
+  if (location.hash !== h) history.replaceState(null, '', h);
 }
 
 function focusPlace(id) {
@@ -577,7 +591,7 @@ function onMapClick(e) {
     setMode(null);
     cityForm({ latitude: e.latlng.lat, longitude: e.latlng.lng, onSaved: async (d) => {
       await loadCities();
-      location.hash = `#/explore/${d.destination_id}`;
+      location.hash = `#/explore/${citySlug(d)}`;
     } });
   }
 }

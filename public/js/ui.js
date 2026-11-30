@@ -403,3 +403,13 @@ export function emptyState({ title, text = '', action = '', actionId = '', pad =
     <h3>${esc(title)}</h3>${text ? `<p>${text}</p>` : ''}
     ${action ? `<button class="btn sm" id="${actionId}">${action}</button>` : ''}</div>`;
 }
+
+// Readable links: #/explore/london-canada/royal-ontario-museum-181, #/trips/homecoming-weekend-3001.
+// Places and trips keep their id at the end (names repeat); old number-only links still work.
+export const slug = (s = '') => String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+export const citySlug = (d) => slug(`${d.city} ${d.country}`);
+export const placeSeg = (p) => `${slug(p.name)}-${p.attraction_id}`.replace(/^-/, '');
+export const tripSeg = (t) => `${slug(t.trip_name)}-${t.trip_id}`.replace(/^-/, '');
+/** The id at the end of a link segment ("royal-ontario-museum-181" or "181"). */
+export const idFrom = (seg) => { const m = /(?:^|-)(\d+)$/.exec(seg || ''); return m ? Number(m[1]) : null; };

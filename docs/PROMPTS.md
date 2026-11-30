@@ -70,3 +70,9 @@ layer that shows what OpenStreetMap has in view, with one-click import into Trav
 Decision: yes. The import now stores each photo's Commons link, credit and licence; the server
 downloads a photo the first time it is viewed and caches it, and looks for "taken nearby" photos the
 first time a place is opened.
+
+> can the urls be changed to be the actual name rather than this number?
+
+Decision: links read `#/explore/london-canada`, `#/explore/paris-france/montmartre-guided-tour-215` and
+`#/trips/western-homecoming-weekend-3001`. Places and trips keep their id at the end because names
+repeat; old number-only links still open and switch to the readable form.
