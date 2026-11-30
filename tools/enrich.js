@@ -261,7 +261,7 @@ async function enrichCity(db, d, stats) {
       for (const f of list) {
         const meta = info.get(f.replace(/_/g, ' ')) || info.get(f);
         if (!meta || n >= max) continue;
-        await savePhotoLink((sql, params) => db.query(sql, params), id, n, meta, nearby);
+        try { await savePhotoLink((sql, params) => db.query(sql, params), id, n, meta, nearby); } catch (e) { log(`  photo link for #${id} skipped: ${e.message}`); continue; }
         if (DOWNLOAD) { try { await cachePhoto(`${id}-${n}.jpg`, meta.url); await sleep(250); } catch (e) { log(`  photo for #${id} failed: ${e.message}`); } }
         n++; got++; stats.photos++; if (nearby) stats.nearby++;
       }

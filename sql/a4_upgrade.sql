@@ -564,10 +564,10 @@ CREATE TABLE attraction_photo (
     photo_id      INT AUTO_INCREMENT PRIMARY KEY,
     attraction_id INT          NOT NULL,
     file_path     VARCHAR(255) NOT NULL,      -- local copy, made the first time someone views it
-    image_url     VARCHAR(500) NULL,          -- where to fetch it from (Wikimedia Commons thumbnail)
+    image_url     VARCHAR(2048) NULL,         -- where to fetch it from (Wikimedia Commons thumbnail)
     credit        VARCHAR(255) NOT NULL,
     license       VARCHAR(100) NOT NULL,
-    source_page   VARCHAR(500) NOT NULL,
+    source_page   VARCHAR(2048) NOT NULL,
     nearby        BOOLEAN      NOT NULL DEFAULT FALSE,
     sort_order    TINYINT      NOT NULL DEFAULT 0,
     CONSTRAINT fk_photo_attraction FOREIGN KEY (attraction_id)
