@@ -245,7 +245,7 @@ function renderTrip() {
             · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a>${t.email ? ` <span class="muted">(${esc(t.email)})</span>` : ''}</div>
         </div>
         <div class="row">
-          ${t.is_owner ? '' : `<button class="btn teal" id="copy-trip" title="Make your own editable copy of this trip">${ICON.plus} Copy trip</button>`}
+          <button class="btn teal" id="copy-trip" title="Make your own editable copy of this trip">${ICON.plus} Copy trip</button>
           <button class="btn" id="print-trip" title="Print or save this plan as PDF">${ICON.print} Print</button>
           <button class="btn" id="edit-trip">${ICON.calendar} Reschedule</button>
           <button class="btn danger" id="del-trip">${ICON.trash} Cancel trip</button>
