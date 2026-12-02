@@ -57,7 +57,7 @@ router.get('/', wrap(async (req, res) => {
   if (f.when === 'upcoming') where.push('t.end_date >= CURDATE()');
   if (f.when === 'past') where.push('t.end_date < CURDATE()');
   const rows = await query(res.locals.sql, `
-    SELECT t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name AS traveller, u.username, t.visibility,
+    SELECT t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name AS traveller, u.email, t.visibility,
            DATEDIFF(t.end_date, t.start_date) AS nights,
            GROUP_CONCAT(DISTINCT d.city ORDER BY td.arrival_date SEPARATOR ' → ') AS route,
            COUNT(DISTINCT td.destination_id) AS stops,
@@ -67,7 +67,7 @@ router.get('/', wrap(async (req, res) => {
     LEFT JOIN trip_destination td ON td.trip_id = t.trip_id
     LEFT JOIN destination d ON d.destination_id = td.destination_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    GROUP BY t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name, u.username, t.visibility
+    GROUP BY t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name, u.email, t.visibility
     ORDER BY (t.end_date < CURDATE()), CASE WHEN t.end_date >= CURDATE() THEN t.start_date END ASC, t.start_date DESC
     LIMIT 100`, params);
   send(res, rows);
@@ -97,10 +97,8 @@ async function loadTrip(log, id, req) {
   trip.can_edit = owner || isAdmin(req);
   trip.is_owner = owner;
   if (trip.can_edit) {
-    trip.shares = await query(log, `SELECT u.user_id, u.username, u.name FROM trip_share s
-      JOIN app_user u ON u.user_id = s.user_id WHERE s.trip_id = ? ORDER BY u.username`, [id]);
-  } else {
-    delete trip.email;
+    trip.shares = await query(log, `SELECT u.user_id, u.username, u.name, u.email FROM trip_share s
+      JOIN app_user u ON u.user_id = s.user_id WHERE s.trip_id = ? ORDER BY u.email`, [id]);
   }
   return trip;
 }
@@ -248,14 +246,14 @@ router.put('/:id/visibility', wrap(async (req, res) => {
   send(res, await loadTrip(res.locals.sql, id, req));
 }));
 
-// POST /api/trips/:id/shares {username} -> that traveller can see the trip
+// POST /api/trips/:id/shares {email} -> that traveller can see the trip
 router.post('/:id/shares', wrap(async (req, res) => {
   const id = v.int(req.params.id, 'Trip id');
   if (!req.trip) throw new HttpError(404, 'Trip not found.');
-  const name = String(req.body?.username || '').trim().replace(/^@/, '').toLowerCase();
-  if (!name) v.bad('Type a username to share with.');
-  const [u] = await query(res.locals.sql, 'SELECT user_id, username FROM app_user WHERE username = ?', [name]);
-  if (!u) throw new HttpError(404, `No traveller has the username @${name}.`);
+  const who = String(req.body?.email ?? req.body?.username ?? '').trim().replace(/^@/, '').toLowerCase();
+  if (!who) v.bad('Type an email to share with.');
+  const [u] = await query(res.locals.sql, 'SELECT user_id, email FROM app_user WHERE LOWER(email) = ? OR username = ? LIMIT 1', [who, who]);
+  if (!u) throw new HttpError(404, `No traveller has the email ${who}.`);
   if (u.user_id === req.trip.user_id) v.bad('That is the trip owner.');
   await query(res.locals.sql, 'INSERT IGNORE INTO trip_share (trip_id, user_id) VALUES (?, ?)', [id, u.user_id]);
   send(res, await loadTrip(res.locals.sql, id, req), 201);

@@ -1,6 +1,21 @@
-// Guide page: problem statement and a map of every feature to its SQL,
-// so a demo can walk through them in order.
+// Guide page. Admins see every feature mapped to its SQL and the schema;
+// everyone else gets a plain walkthrough of what each part of the site does.
+import { isAdmin } from './ui.js';
+
 let root;
+
+const WALKTHROUGH = [
+  { name: 'Find a city', go: '#/explore', text: 'Type a city or a country in the search box at the top of Explore, or click a city bubble on the world map. Pick “All of Canada” (or any country) to see all of its cities at once.' },
+  { name: 'Browse places on the map', go: '#/explore', text: 'Inside a city, pins show hotels, restaurants and activities. Use the filters on the left to show only one kind, a minimum rating or a maximum price. Click a pin for photos, opening hours, a website and the five closest places.' },
+  { name: 'See every real place nearby', go: '#/explore', text: 'Zoom in to street level and press “Real places” on the map to see everything OpenStreetMap knows about in view: cafés, bars, museums, parks and more.' },
+  { name: 'Create an account', go: '#/explore', text: 'Press “Log in” at the top right, then “Create an account” with your name, email and a password. You need an account to plan trips.' },
+  { name: 'Plan a trip', go: '#/trips', text: 'On Trips press “New trip”, give it a name and dates, and add one or more cities as stops. Choose whether it is private (only you and people you share it with) or public.' },
+  { name: 'Book places into your trip', go: '#/trips', text: 'Open your trip and press “Book” on a stop, or “Plan this day” on a free day. Each day lists what you booked and draws the route on the map; the cost estimate adds up hotels and activities.' },
+  { name: 'Share a trip', go: '#/trips', text: 'In “Who can see this trip”, switch between Private and Public, or type a friend’s email to share it with them. Shared trips appear under “Mine” for them.' },
+  { name: 'Reschedule or cancel', go: '#/trips', text: 'Use “Reschedule” to move the whole trip (stops and bookings move with it) or “Cancel trip” to delete it.' },
+  { name: 'Find travellers', go: '#/travellers', text: 'Search people by email or name to see how many public trips they have, or to find the right email to share a trip with.' },
+  { name: 'Insights', go: '#/insights', text: 'See the most visited cities, the best rated places nobody has booked yet, and hotel prices by country.' },
+];
 
 const FEATURES = [
   { n: 1, name: 'Find places on the map', kind: 'Query', go: '#/explore', sql: 'attraction ⨝ destination_attraction ⨝ destination, LEFT JOIN hotel/restaurant/activity, dynamic WHERE on type, rating, price and text, correlated COUNT subquery for bookings',
@@ -23,8 +38,42 @@ const FEATURES = [
     how: 'Open the Southwestern Ontario Loop, click a day to draw its route, then press Plan this day on a free day in Toronto.' },
 ];
 
+function userGuide() {
+  return `<div class="page"><div class="page-inner">
+    <div class="guide-hero card">
+      <img src="/brand/logo-mark.svg" alt="" class="guide-mark">
+      <div>
+        <h1 style="font-size:34px;margin-top:4px">Plan the whole trip on one map.</h1>
+        <p class="lead">Find hotels, restaurants and things to do in cities around the world, put them into the right day of your trip,
+        and see what it will cost. Here is what each part of Travel Pal does.</p>
+        <div class="row wrap" style="margin-top:14px">
+          <a class="btn primary" href="#/explore">Start exploring</a>
+          <a class="btn" href="#/trips">See example trips</a>
+        </div>
+      </div>
+    </div>
+    <h2 style="margin:26px 0 12px">How to use Travel Pal</h2>
+    <div class="feat-grid">
+      ${WALKTHROUGH.map((f, i) => `
+        <a class="card feat" href="${f.go}">
+          <div class="row"><span class="feat-n">${i + 1}</span><h3 class="grow">${f.name}</h3></div>
+          <p class="small" style="margin:8px 0 0">${f.text}</p>
+        </a>`).join('')}
+    </div>
+    <h2 style="margin:26px 0 12px">Keyboard shortcuts</h2>
+    <div class="card"><div class="card-b shortcuts" style="padding-top:16px">
+      <div><kbd>/</kbd> Search the current page</div>
+      <div><kbd>1</kbd>–<kbd>5</kbd> Explore, Trips, Insights, Travellers, Guide</div>
+      <div><kbd>Esc</kbd> Close a dialog</div>
+      <div><kbd>?</kbd> button in the header: replay the welcome tour</div>
+    </div></div>
+    <p class="muted small" style="margin-top:18px">Places and maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>, credited in each place’s popup.</p>
+  </div></div>`;
+}
+
 export function mountGuide(el) {
   root = el;
+  if (!isAdmin()) { root.innerHTML = userGuide(); return; }
   root.innerHTML = `<div class="page"><div class="page-inner">
     <div class="guide-hero card">
       <img src="/brand/logo-mark.svg" alt="" class="guide-mark">

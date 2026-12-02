@@ -103,7 +103,7 @@ const tripItem = (t, cls = '') => `
     <div class="trip-item ${cls} ${state.trip?.trip_id === t.trip_id ? 'active' : ''}" data-id="${t.trip_id}">
       <div class="row"><div class="t grow">${t.visibility === 'private' ? '🔒 ' : ''}${esc(t.trip_name)}</div><span class="muted small">#${t.trip_id}</span></div>
       <div class="r">${esc(t.route || 'No stops yet')}</div>
-      <div class="m">${esc(t.traveller)}${t.username ? ` (@${esc(t.username)})` : ''} · ${fmtRange(t.start_date, t.end_date)} · ${plural(t.bookings, 'booking')}</div>
+      <div class="m">${esc(t.traveller)} · ${fmtRange(t.start_date, t.end_date)} · ${plural(t.bookings, 'booking')}</div>
     </div>`;
 
 // The showcase traveller's trips are pinned above the list so first-time
@@ -243,7 +243,7 @@ function renderTrip() {
             <span class="muted small">Trip #${t.trip_id}</span></div>
           <h1 style="margin-top:6px">${esc(t.trip_name)}</h1>
           <div class="meta">${ICON.calendar.replace('<svg', '<svg width="14" height="14" style="vertical-align:-2px"')} ${fmtDate(t.start_date, { weekday: true })} – ${fmtDate(t.end_date, { weekday: true })} · ${plural(t.nights, 'night')}
-            · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a>${t.username ? ` <span class="muted">@${esc(t.username)}</span>` : ''}${t.email ? ` <span class="muted">(${esc(t.email)})</span>` : ''}</div>
+            · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a>${t.email ? ` <span class="muted">(${esc(t.email)})</span>` : ''}</div>
         </div>
         <div class="row">
           <button class="btn" id="print-trip" title="Print or save this plan as PDF">${ICON.print} Print</button>
@@ -304,7 +304,7 @@ function renderTrip() {
   drawTripMap(t);
 }
 
-// Privacy: public or private, plus the travellers it is shared with (by username).
+// Privacy: public or private, plus the travellers it is shared with (by email).
 function shareCard(t) {
   return `<div class="card">
     <div class="card-h"><h3 class="grow">Who can see this trip</h3></div>
@@ -317,11 +317,11 @@ function shareCard(t) {
         ? 'Only you, the people below and admins can see it.'
         : 'Anyone can see it. Only you (and admins) can change it.'}</p>
       <form class="row" id="share-form" novalidate>
-        <input class="input grow" id="share-user" placeholder="Share with a username, e.g. alex_r" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input class="input grow" id="share-user" type="email" placeholder="Share with someone's email" autocomplete="off" autocapitalize="off" spellcheck="false">
         <button class="btn sm teal" type="submit">Share</button>
       </form>
-      <div class="share-list">${(t.shares || []).map((u) => `<span class="share-chip">@${esc(u.username)}
-        <button type="button" data-unshare="${u.user_id}" title="Stop sharing with @${esc(u.username)}">×</button></span>`).join('')
+      <div class="share-list">${(t.shares || []).map((u) => `<span class="share-chip">${esc(u.email)}
+        <button type="button" data-unshare="${u.user_id}" title="Stop sharing with ${esc(u.email)}">×</button></span>`).join('')
         || '<span class="muted small">Not shared with anyone yet.</span>'}</div>
     </div></div>`;
 }
@@ -334,16 +334,16 @@ function wireShare(detail, t) {
   }));
   const inp = detail.querySelector('#share-user');
   typeahead(inp, {
-    fetcher: async (q) => (await get(`/api/users?q=${encodeURIComponent(q)}&limit=8`)).filter((u) => u.username && u.user_id !== t.user_id),
-    render: (u) => `<div class="grow"><b>@${esc(u.username)}</b> <span class="sub">${esc(u.name)}</span></div>`,
-    onSelect: (u) => { inp.value = u.username; detail.querySelector('#share-form').requestSubmit(); },
-    emptyText: 'No traveller with that username.',
+    fetcher: async (q) => (await get(`/api/users?q=${encodeURIComponent(q)}&limit=8`)).filter((u) => u.user_id !== t.user_id),
+    render: (u) => `<div class="grow"><b>${esc(u.email)}</b> <span class="sub">${esc(u.name)}</span></div>`,
+    onSelect: (u) => { inp.value = u.email; detail.querySelector('#share-form').requestSubmit(); },
+    emptyText: 'No traveller with that email.',
   });
   detail.querySelector('#share-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const username = detail.querySelector('#share-user').value.trim();
-    if (!username) return;
-    try { done(await post(`/api/trips/${t.trip_id}/shares`, { username }), `Shared with @${username.replace(/^@/, '').toLowerCase()}.`); } catch (err) { toast(err.message, 'err'); }
+    const email = detail.querySelector('#share-user').value.trim();
+    if (!email) return;
+    try { done(await post(`/api/trips/${t.trip_id}/shares`, { email }), `Shared with ${email.toLowerCase()}.`); } catch (err) { toast(err.message, 'err'); }
   });
   detail.querySelectorAll('[data-unshare]').forEach((b) => b.addEventListener('click', async () => {
     try { done(await del(`/api/trips/${t.trip_id}/shares/${b.dataset.unshare}`), 'Stopped sharing.'); } catch (e) { toast(e.message, 'err'); }

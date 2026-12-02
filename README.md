@@ -69,14 +69,13 @@ Press **Log in** (top right) to log in or create an account. The server checks e
 |---|---|---|---|
 | Browse cities, places, public trips, insights | ✓ | ✓ | ✓ |
 | Plan, edit and cancel **their own** trips | | ✓ | ✓ (any trip) |
-| Make a trip private or public, share it by username | | own trips | ✓ |
+| Make a trip private or public, share it by email | | own trips | ✓ |
 | See private trips | | own + shared with them | all |
-| Search travellers by username | ✓ | ✓ | ✓ (also email and id) |
-| See emails | | their own | all |
+| Search travellers by email or name | ✓ | ✓ | ✓ (also id) |
 | Add, edit, move or delete places and cities, import real places, change hotel prices | | | ✓ |
 | SQL console | | | ✓ |
 
-- The admin account is **`group1_3309`** (password shared with the group, not stored in this repo: the database keeps only a scrypt hash).
+- People sign up and log in with their **email**. The admin logs in as **`group1_3309`** (or `group1_3309@travelpal.local`) (password shared with the group, not stored in this repo: the database keeps only a scrypt hash).
 - Passwords are scrypt hashes with a per-user salt. A login sets an HttpOnly cookie; the database keeps only the SHA-256 of the session token (`user_session`).
 - New tables and columns are added automatically when the server starts (`lib/schema.js`, `ensureAuthSchema`): `app_user.username / password_hash / role`, `trip.visibility` (existing trips stay public, new trips default to private), `trip_share (trip_id, user_id)` and `user_session`.
 - The 2,000 sample travellers have no username or password, so they cannot log in. Their trips are public and read only to everyone but the admin.

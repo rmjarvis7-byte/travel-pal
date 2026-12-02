@@ -25,10 +25,10 @@ const me = (u) => (u ? { user_id: u.user_id, username: u.username, name: u.name,
 // GET /api/auth/me -> the logged-in user, or null for a guest
 router.get('/me', wrap(async (req, res) => send(res, me(req.user))));
 
-// POST /api/auth/signup {username, name, email, password}
+// POST /api/auth/signup {name, email, password}  (username optional)
 router.post('/signup', wrap(async (req, res) => {
   const b = req.body || {};
-  const user = { username: username(b.username), name: v.str(b.name, 'Name'), email: v.email(b.email) };
+  const user = { username: b.username ? username(b.username) : null, name: v.str(b.name, 'Name'), email: v.email(b.email).toLowerCase() };
   const hash = auth.hashPassword(password(b.password));
   const r = await query(res.locals.sql, 'INSERT INTO app_user (name, email, username, password_hash, role) VALUES (?, ?, ?, ?, \'user\')',
     [user.name, user.email, user.username, hash]);
@@ -36,15 +36,16 @@ router.post('/signup', wrap(async (req, res) => {
   send(res, { user_id: r.insertId, ...user, role: 'user' }, 201);
 }));
 
-// POST /api/auth/login {username, password}
+// POST /api/auth/login {email, password}  (the admin may also use its username)
 router.post('/login', wrap(async (req, res) => {
   const b = req.body || {};
   const rate = auth.checkLoginRate(req);
-  const name = String(b.username || '').trim().toLowerCase();
-  const [u] = await query(null, 'SELECT user_id, username, name, email, role, password_hash FROM app_user WHERE username = ?', [name]);
+  const login = String(b.email ?? b.username ?? '').trim().toLowerCase();
+  const [u] = await query(null, `SELECT user_id, username, name, email, role, password_hash FROM app_user
+    WHERE password_hash IS NOT NULL AND (LOWER(email) = ? OR username = ?) LIMIT 1`, [login, login]);
   if (!u || !auth.verifyPassword(b.password, u.password_hash)) {
     rate.fail();
-    throw new HttpError(401, 'Wrong username or password.');
+    throw new HttpError(401, 'Wrong email or password.');
   }
   rate.ok();
   await auth.startSession(req, res, u.user_id);

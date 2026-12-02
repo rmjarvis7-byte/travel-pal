@@ -788,3 +788,7 @@ body:not(.role-admin) .card:has(#price-form) { display: none !important; }
 .share-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .share-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--sand-2); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; }
 .share-chip button { border: 0; background: transparent; cursor: pointer; color: var(--muted, #667); padding: 0 6px; font-size: 15px; line-height: 1; }
+.pw-wrap { position: relative; }
+.pw-wrap .input { padding-right: 64px; }
+.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: var(--sand-2); color: var(--ink); border-radius: 6px; padding: 4px 9px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.pw-wrap input::-ms-reveal, .pw-wrap input::-ms-clear { display: none; }

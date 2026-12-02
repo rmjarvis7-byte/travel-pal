@@ -22,8 +22,8 @@ function renderAccount() {
   }
   const u = session.user;
   box.innerHTML = u
-    ? `<button class="acct-btn" id="acct-menu" title="Signed in as @${esc(u.username)}">
-         <span class="acct-av">${esc((u.name || u.username)[0].toUpperCase())}</span><span class="acct-name">@${esc(u.username)}</span>
+    ? `<button class="acct-btn" id="acct-menu" title="Signed in as ${esc(u.email)}">
+         <span class="acct-av">${esc((u.name || u.email)[0].toUpperCase())}</span><span class="acct-name">${esc(u.name)}</span>
          ${u.role === 'admin' ? '<span class="acct-role">ADMIN</span>' : ''}</button>`
     : '<button class="acct-btn login" id="acct-login">Log in</button>';
   box.querySelector('#acct-login')?.addEventListener('click', () => openLogin());
@@ -33,9 +33,9 @@ function renderAccount() {
 function openMenu() {
   const u = session.user;
   modal({
-    title: `@${u.username}`,
+    title: u.name,
     body: `<p style="margin:0 0 6px"><b>${esc(u.name)}</b>${u.role === 'admin' ? ' <span class="tag coral">admin</span>' : ''}</p>
-      <p class="muted small" style="margin:0 0 12px">${esc(u.email)} (only you${u.role === 'admin' ? '' : ' and admins'} can see this)</p>
+      <p class="muted small" style="margin:0 0 12px">Signed in as ${esc(u.email)}${u.username ? ` (@${esc(u.username)})` : ''}</p>
       <p class="small" style="margin:0"><a href="#/trips?mine=1" data-mine>My trips and trips shared with me</a></p>`,
     submitLabel: 'Log out',
     onSubmit: async (form, h) => {
@@ -57,11 +57,11 @@ export function openLogin(reason = '') {
       <span class="chip ${mode === 'login' ? 'on hotel' : ''}" data-mode="login">Log in</span>
       <span class="chip ${mode === 'signup' ? 'on hotel' : ''}" data-mode="signup">Create an account</span>
     </div>
-    ${field('Username', '<input class="input" name="username" required maxlength="30" autocomplete="username" autocapitalize="off" spellcheck="false">',
-      { req: true, hint: mode === 'signup' ? '3 to 30 characters: letters, numbers, _ or . Others find you by this name.' : '' })}
     ${mode === 'signup' ? field('Your name', '<input class="input" name="name" required maxlength="100" autocomplete="name">', { req: true }) : ''}
-    ${mode === 'signup' ? field('Email', '<input class="input" type="email" name="email" required maxlength="100" autocomplete="email">', { req: true, hint: 'Private: only you and admins can see it.' }) : ''}
-    ${field('Password', `<input class="input" type="password" name="password" required minlength="${mode === 'signup' ? 8 : 1}" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}">`,
+    ${field('Email', `<input class="input" ${mode === 'signup' ? 'type="email"' : ''} name="email" required maxlength="100" autocomplete="${mode === 'signup' ? 'email' : 'username'}" autocapitalize="off" spellcheck="false">`,
+      { req: true, hint: mode === 'signup' ? 'Other travellers find you by your email to share trips with you.' : '' })}
+    ${field('Password', `<div class="pw-wrap"><input class="input" type="password" name="password" required minlength="${mode === 'signup' ? 8 : 1}" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}">
+      <button type="button" class="pw-eye" data-eye aria-label="Show password" aria-pressed="false">Show</button></div>`,
       { req: true, hint: mode === 'signup' ? 'At least 8 characters.' : '' })}`;
   const m = modal({
     title: 'Welcome to Travel Pal',
@@ -81,6 +81,17 @@ export function openLogin(reason = '') {
     box.innerHTML = body();
     m.root.querySelector('[data-submit]').textContent = mode === 'login' ? 'Log in' : 'Create account';
     box.querySelectorAll('[data-mode]').forEach((c) => c.addEventListener('click', () => { mode = c.dataset.mode; m.clearError(); draw(); }));
+    // Our own show/hide button: the browser's built-in eye disappears once the box loses focus.
+    const pw = box.querySelector('[name=password]');
+    const eye = box.querySelector('[data-eye]');
+    eye.addEventListener('mousedown', (e) => e.preventDefault()); // keep the cursor in the box
+    eye.addEventListener('click', () => {
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      eye.textContent = show ? 'Hide' : 'Show';
+      eye.setAttribute('aria-pressed', String(show));
+      eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
     setTimeout(() => box.querySelector('input')?.focus(), 20);
   };
   draw();

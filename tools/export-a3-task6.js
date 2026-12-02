@@ -7,7 +7,7 @@
  * of the original: the ten A3 tables only, their original columns only,
  * UPPERCASE table names, 400 rows per INSERT, the same verification queries.
  *   - Users 1-5 are left out: Task 2 (task4.sql) inserts them first.
- *   - Accounts that can log in (username set) and their trips are left out:
+ *   - Accounts that can log in (password set) and their trips are left out:
  *     they are real people, not sample data.
  *   - The first five rows of every table (as sorted by the sample SELECTs at
  *     the end) are kept exactly as in the original script, and checked.
@@ -105,8 +105,8 @@ const keyOf = (t, r) => T[t].key.map((i) => String(r[i])).join('|');
     dateStrings: true,
   });
   const rows = async (sql) => (await db.query(sql))[0];
-  const [ucols] = await db.query("SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'app_user' AND COLUMN_NAME = 'username'");
-  const people = ucols[0].n ? 'u.username IS NULL' : '1 = 1';
+  const [ucols] = await db.query("SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'app_user' AND COLUMN_NAME = 'password_hash'");
+  const people = ucols[0].n ? 'u.password_hash IS NULL' : '1 = 1';
 
   const data = {};
   data.APP_USER = (await rows(`SELECT user_id, name, email FROM app_user u WHERE user_id > 5 AND ${people} ORDER BY user_id`))
