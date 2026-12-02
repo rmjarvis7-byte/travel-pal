@@ -3,7 +3,7 @@
  * npm run add-cities [-- --no-enrich]
  *
  * Adds the extra cities below (upstate New York, New England, Quebec, British Columbia, Ontario
- * and 25 more US cities) to the
+ * 25 more US cities, 25 in Latin America, 15 in Africa and 6 in New Zealand) to the
  * destination table (skipping any that already exist), then runs
  * `npm run enrich -- --city <name>` for each new one so it fills with real
  * hotels, restaurants and sights from OpenStreetMap. Safe to run again.
@@ -57,6 +57,53 @@ const CITIES = [
   ['Sedona', 'United States', 34.869700, -111.761000], // Arizona
   ['Asheville', 'United States', 35.595100, -82.551500],
   ['Anchorage', 'United States', 61.218100, -149.900300],
+  // 25 Latin America, 15 Africa, 6 New Zealand (2026-12-02)
+  ['Guadalajara', 'Mexico', 20.659700, -103.349600],
+  ['Oaxaca', 'Mexico', 17.073200, -96.726600],
+  ['Merida', 'Mexico', 20.967400, -89.592600],
+  ['Puerto Vallarta', 'Mexico', 20.653400, -105.225300],
+  ['Tulum', 'Mexico', 20.211400, -87.465400],
+  ['San Miguel de Allende', 'Mexico', 20.914400, -100.745200],
+  ['Antigua', 'Guatemala', 14.558600, -90.729500],
+  ['Granada', 'Nicaragua', 11.929900, -85.956000],
+  ['San Jose', 'Costa Rica', 9.928100, -84.090700],
+  ['Panama City', 'Panama', 8.982400, -79.519900],
+  ['San Juan', 'Puerto Rico', 18.465500, -66.105700],
+  ['Santo Domingo', 'Dominican Republic', 18.486100, -69.931200],
+  ['Medellin', 'Colombia', 6.244200, -75.581200],
+  ['Quito', 'Ecuador', -0.180700, -78.467800],
+  ['Arequipa', 'Peru', -16.409000, -71.537500],
+  ['La Paz', 'Bolivia', -16.489700, -68.119300],
+  ['Valparaiso', 'Chile', -33.047200, -71.612700],
+  ['Mendoza', 'Argentina', -32.889500, -68.845800],
+  ['Bariloche', 'Argentina', -41.133500, -71.310300],
+  ['Cordoba', 'Argentina', -31.420100, -64.188800],
+  ['Montevideo', 'Uruguay', -34.901100, -56.164500],
+  ['Asuncion', 'Paraguay', -25.263700, -57.575900],
+  ['Salvador', 'Brazil', -12.977700, -38.501600],
+  ['Florianopolis', 'Brazil', -27.595400, -48.548000],
+  ['Brasilia', 'Brazil', -15.797500, -47.891900],
+  ['Johannesburg', 'South Africa', -26.204100, 28.047300],
+  ['Durban', 'South Africa', -29.858700, 31.021800],
+  ['Windhoek', 'Namibia', -22.560900, 17.065800],
+  ['Victoria Falls', 'Zimbabwe', -17.924300, 25.857200],
+  ['Arusha', 'Tanzania', -3.386900, 36.683000],
+  ['Kigali', 'Rwanda', -1.944100, 30.061900],
+  ['Kampala', 'Uganda', 0.347600, 32.582500],
+  ['Addis Ababa', 'Ethiopia', 9.030000, 38.740000],
+  ['Luxor', 'Egypt', 25.687200, 32.639600],
+  ['Tunis', 'Tunisia', 36.806500, 10.181500],
+  ['Fes', 'Morocco', 34.018100, -5.007800],
+  ['Casablanca', 'Morocco', 33.573100, -7.589800],
+  ['Dakar', 'Senegal', 14.716700, -17.467700],
+  ['Accra', 'Ghana', 5.603700, -0.187000],
+  ['Lagos', 'Nigeria', 6.524400, 3.379200],
+  ['Wellington', 'New Zealand', -41.286600, 174.775600],
+  ['Christchurch', 'New Zealand', -43.532100, 172.636200],
+  ['Queenstown', 'New Zealand', -45.031200, 168.662600],
+  ['Rotorua', 'New Zealand', -38.136800, 176.249700],
+  ['Dunedin', 'New Zealand', -45.878800, 170.502800],
+  ['Napier', 'New Zealand', -39.492800, 176.912000],
   ['Ottawa', 'Canada', 45.421500, -75.697200], // already in the original data; listed so it is never added twice
 ];
 
