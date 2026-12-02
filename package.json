@@ -12,7 +12,8 @@
     "enrich": "node tools/enrich.js",
     "dump": "node tools/dump-db.js",
     "clear-photos": "node tools/clear-photos.js",
-    "add-cities": "node tools/add-cities.js"
+    "add-cities": "node tools/add-cities.js",
+    "export-a3": "node tools/export-a3-task6.js"
   },
   "engines": {
     "node": ">=18"
