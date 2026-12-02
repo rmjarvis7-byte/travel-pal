@@ -27,6 +27,9 @@ const CITIES = [
   ['Squamish', 'Canada', 49.701600, -123.155800],
   ['Chilliwack', 'Canada', 49.157900, -121.951500],
   ['Penticton', 'Canada', 49.499100, -119.593700],
+  ['Simcoe', 'Canada', 42.837000, -80.304000], // Ontario (Norfolk County)
+  ['Oakville', 'Canada', 43.467500, -79.687700],
+  ['Milton', 'Canada', 43.518300, -79.877400], // Ontario
   ['Ottawa', 'Canada', 45.421500, -75.697200], // already in the original data; listed so it is never added twice
 ];
 

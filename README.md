@@ -155,7 +155,7 @@ first view; slower), `--download-photos` (download every photo now, for an offli
 
 `npm run add-cities` adds Syracuse, Albany, Buffalo, Rochester, Lake Placid, Burlington (Vermont),
 Portland (Maine), Trois-Rivières, and in British Columbia Kamloops, Vernon, Kelowna, Squamish,
-Chilliwack and Penticton (Ottawa is already there), then fills each with real places from
+Chilliwack and Penticton, and in Ontario Simcoe, Oakville and Milton (Ottawa is already there), then fills each with real places from
 OpenStreetMap. Safe to run again; cities that already exist are skipped. Edit the list at the top of
 `tools/add-cities.js` to add others.
 
