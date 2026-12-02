@@ -310,6 +310,31 @@ export function editTripForm(trip, { onSaved } = {}) {
   });
 }
 
+/** Copy a trip you can see into your own trip, optionally on new dates. */
+export function copyTripForm(trip, { onSaved } = {}) {
+  const today = new Date().toISOString().slice(0, 10);
+  const start = trip.start_date >= today ? trip.start_date : today;
+  modal({
+    title: 'Copy this trip',
+    icon: `<div style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--teal)">${ICON.plus}</div>`,
+    body: `
+      <p class="muted small" style="margin:0 0 12px">You get your own copy of all ${plural(trip.stops.length, 'stop')} and ${plural(trip.bookings.length, 'booking')}, which you can then change however you like. The original stays as it is.</p>
+      ${field('Name', `<input class="input" name="trip_name" required maxlength="100" value="${esc(`${trip.trip_name} (my copy)`.slice(0, 100))}">`, { req: true })}
+      <div class="grid2">
+        ${field('Start date', `<input class="input" type="date" name="start_date" required value="${start}">`, { req: true, hint: `${plural(trip.nights, 'night')}; everything moves with the start date.` })}
+        ${field('Who can see it', '<select class="input" name="visibility"><option value="private" selected>🔒 Private</option><option value="public">🌍 Public</option></select>')}
+      </div>`,
+    submitLabel: 'Copy trip',
+    async onSubmit(form, h) {
+      const d = formData(form);
+      const copy = await post(`/api/trips/${trip.trip_id}/copy`, d);
+      h.close();
+      toast(`Copied. “${copy.trip_name}” is now yours to edit.`, 'ok');
+      onSaved?.(copy);
+    },
+  });
+}
+
 /** Add a stop to an existing trip. */
 export function addStopForm(trip, { onSaved } = {}) {
   const last = trip.stops[trip.stops.length - 1];

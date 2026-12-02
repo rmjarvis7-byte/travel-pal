@@ -88,6 +88,13 @@ let adminId;
   check('the owner makes it public', pub.ok && pub.data.visibility === 'public');
   const asGuest = await call('GET', `/api/trips/${pid}`, null, 'guest');
   check('a public trip is visible to guests, read only', asGuest.ok && !asGuest.data.can_edit);
+  await expectError('a guest cannot copy a trip', call('POST', `/api/trips/${pid}/copy`, { trip_name: 'X', start_date: '2027-06-01' }, 'guest'), 401);
+  const src = (await call('GET', '/api/trips/3002', null, 'user')).data;
+  const copy = await call('POST', '/api/trips/3002/copy', { trip_name: 'My copy', start_date: '2027-08-02' }, 'user');
+  check('a user copies someone else\'s public trip onto new dates', copy.ok && copy.data.can_edit && copy.data.visibility === 'private'
+    && copy.data.start_date === '2027-08-02' && copy.data.stops.length === src.stops.length && copy.data.bookings.length === src.bookings.length);
+  check('the original is untouched', (await call('GET', '/api/trips/3002', null, 'user')).data.start_date === src.start_date);
+  check('the copy can be deleted by its new owner', (await call('DELETE', `/api/trips/${copy.data?.trip_id}`, null, 'user')).ok);
   check('the owner deletes their trip', (await call('DELETE', `/api/trips/${pid}`, null, 'user')).ok);
   check('a user can delete their own account', (await call('DELETE', `/api/users/${signup.data.user_id}`, null, 'user')).ok);
 

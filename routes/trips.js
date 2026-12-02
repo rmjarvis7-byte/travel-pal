@@ -22,7 +22,9 @@ router.use('/:id', async (req, res, next) => {
       && (await query(null, 'SELECT 1 FROM trip_share WHERE trip_id = ? AND user_id = ?', [id, req.user.user_id])).length > 0;
     const canEdit = isAdmin(req) || owner;
     if (!canEdit && !shared && t.visibility !== 'public') throw new HttpError(404, 'Trip not found.');
-    if (req.method !== 'GET' && !canEdit) {
+    // Copying only needs to see the trip; the copy belongs to you.
+    const copying = req.method === 'POST' && req.path === '/copy';
+    if (req.method !== 'GET' && !canEdit && !copying) {
       requireLogin(req);
       throw new HttpError(403, "Only the trip's owner can change it.");
     }
@@ -231,6 +233,34 @@ router.put('/:id', wrap(async (req, res) => {
     return { shifted_days: days, stops_moved: stops.affectedRows, bookings_moved: bookings.affectedRows };
   });
   send(res, { ...(await loadTrip(res.locals.sql, id, req)), ...summary });
+}));
+
+// POST /api/trips/:id/copy {trip_name, start_date, visibility}
+// Copies a trip you can see into a new trip of your own, with every stop and
+// booking moved by the same number of days as the new start date.
+router.post('/:id/copy', wrap(async (req, res) => {
+  const id = v.int(req.params.id, 'Trip id');
+  const me = requireLogin(req);
+  const b = req.body || {};
+  const name = v.str(b.trip_name, 'Trip name');
+  const start = v.date(b.start_date, 'Start date');
+  const visibility = v.oneOf(b.visibility || 'private', 'Visibility', ['public', 'private']);
+  const newId = await transaction(res.locals.sql, async (tx) => {
+    const [src] = await tx('SELECT start_date, end_date FROM trip WHERE trip_id = ?', [id]);
+    if (!src) throw new HttpError(404, 'Trip not found.');
+    const days = Math.round((Date.parse(start) - Date.parse(src.start_date)) / 86400000);
+    const r = await tx(`INSERT INTO trip (trip_name, start_date, end_date, user_id, visibility)
+                        SELECT ?, start_date + INTERVAL ? DAY, end_date + INTERVAL ? DAY, ?, ? FROM trip WHERE trip_id = ?`,
+      [name, days, days, me.user_id, visibility, id]);
+    await tx(`INSERT INTO trip_destination (arrival_date, departure_date, trip_id, destination_id)
+              SELECT arrival_date + INTERVAL ? DAY, departure_date + INTERVAL ? DAY, ?, destination_id
+              FROM trip_destination WHERE trip_id = ?`, [days, days, r.insertId, id]);
+    await tx(`INSERT INTO trip_attraction (\`start\`, \`end\`, no_people, attraction_id, trip_id)
+              SELECT \`start\` + INTERVAL ? DAY, \`end\` + INTERVAL ? DAY, no_people, attraction_id, ?
+              FROM trip_attraction WHERE trip_id = ?`, [days, days, r.insertId, id]);
+    return r.insertId;
+  });
+  send(res, await loadTrip(res.locals.sql, newId, req), 201);
 }));
 
 // DELETE /api/trips/:id -> ON DELETE CASCADE removes its stops and bookings.

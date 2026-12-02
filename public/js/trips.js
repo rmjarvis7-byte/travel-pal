@@ -7,7 +7,7 @@ import {
 } from './ui.js';
 import { openLogin } from './account.js';
 import { createMap, pinIcon, stopIcon } from './map.js';
-import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
+import { newTripForm, editTripForm, copyTripForm, addStopForm, bookingForm } from './dialogs.js';
 
 let root;
 const state = { days: null, tripBounds: null, q: '', when: 'all', city: null, userId: null, who: '', trips: [], trip: null, map: null, layer: null };
@@ -243,6 +243,7 @@ function renderTrip() {
             · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a>${t.email ? ` <span class="muted">(${esc(t.email)})</span>` : ''}</div>
         </div>
         <div class="row">
+          <button class="btn ${t.is_owner ? '' : 'teal'}" id="copy-trip" title="Make your own editable copy of this trip">${ICON.plus} ${t.is_owner ? 'Duplicate' : 'Copy trip'}</button>
           <button class="btn" id="print-trip" title="Print or save this plan as PDF">${ICON.print} Print</button>
           <button class="btn" id="edit-trip">${ICON.calendar} Reschedule</button>
           <button class="btn danger" id="del-trip">${ICON.trash} Cancel trip</button>
@@ -280,6 +281,9 @@ function renderTrip() {
   if (t.can_edit) wireShare(detail, t);
   detail.querySelector('#edit-trip').addEventListener('click', () => editTripForm(t, { onSaved: () => { openTrip(t.trip_id); loadList(); } }));
   detail.querySelector('#print-trip').addEventListener('click', () => window.print());
+  detail.querySelector('#copy-trip').addEventListener('click', () => (!loggedIn()
+    ? openLogin('Log in or create an account to copy this trip and make it your own.')
+    : copyTripForm(t, { onSaved: (c) => { location.hash = `#/trips/${tripSeg(c)}`; loadList(); } })));
   detail.querySelector('#del-trip').addEventListener('click', () => cancelTrip(t));
   detail.querySelector('#add-stop').addEventListener('click', () => addStopForm(t, { onSaved: () => { openTrip(t.trip_id); loadList(); } }));
   detail.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', () => pickPlace(t, Number(b.dataset.book))));

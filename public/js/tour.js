@@ -14,7 +14,7 @@ const TRIPS = [
   { sel: '#who', title: 'Mine or others', body: 'Mine shows your own trips and ones shared with you; Others shows everyone else’s public trips. Click it again to see both.' },
   { sel: '.when-pick', title: 'When?', body: 'Pick All, Past, Current (happening right now) or Upcoming.' },
   { sel: '#trip-list', title: 'Pick a trip', body: 'Click any trip to open its plan. A 🔒 means it is private.', big: true },
-  { sel: '.trip-head', title: 'The trip at a glance', body: 'Dates, nights and who is going. On your own trips you can print it, reschedule it or cancel it here.' },
+  { sel: '.trip-head', title: 'The trip at a glance', body: 'Dates, nights and who is going. Like someone’s trip? Press Copy trip to get your own editable copy on your own dates. On your own trips you can also reschedule or cancel here.' },
   { sel: '#trip-detail .stop', title: 'Stops and bookings', body: 'Each stop is a city with its arrival and departure. Use Book to add a hotel, restaurant or activity, Map to browse the city, and the bin to remove it.' },
   { sel: '#add-stop', title: 'Add another city', body: 'Extend the trip with another stop. Dates have to fit inside the trip.' },
   { sel: '#vis-chips', title: 'Who can see it', body: 'Make the trip public or private, and share it with friends by their email so they can see it too.' },
