@@ -51,6 +51,9 @@ const MAX_PHOTOS = 3;
 const MAX_PHOTOS_OTHER = 2;
 
 const log = (...a) => console.log(...a);
+// The original data set's attractions are 1 to 1541 (A3 load_data plus the A4 showcase); anything
+// newer without an OpenStreetMap id was added by a person in the app and is never overwritten.
+const GENERATED_MAX_ID = Number(process.env.GENERATED_MAX_ID || 1541);
 
 // The ten cities whose places were hand-placed in real neighbourhoods (sql/a4_upgrade.sql).
 // They get the bigger targets and "taken nearby" photos; every other city is sampled
@@ -172,7 +175,8 @@ async function enrichCity(db, d, stats) {
   for (const kind of ['hotel', 'restaurant', 'activity']) {
     const mine = places.filter((p) => p.type === kind);
     const matched = mine.filter((p) => p.osm_ref);
-    const generated = showcase ? [] : mine.filter((p) => !p.osm_ref);
+    // Only the generated sample places (ids up to GENERATED_MAX_ID) are re-skinned; places someone added by hand stay as they are.
+    const generated = showcase ? [] : mine.filter((p) => !p.osm_ref && p.attraction_id <= GENERATED_MAX_ID);
     const want = showcase ? Math.max(0, target[kind] - mine.length) : Math.max(0, Math.max(target[kind], mine.length) - matched.length);
     const pool = cands.filter((c) => c.kind === kind && !taken.has(c.ref) && !names.has(c.name.toLowerCase()));
     const picks = pick(pool, spots, want, placed ? 1500 : 2600);

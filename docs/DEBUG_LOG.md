@@ -40,6 +40,7 @@ Rounds 1 to 3 were critical reviews against the rubric and as a first-time user.
 | 33 | Full import on the user's PC | Porto, Tokyo, Dubai and Bangkok failed with "Data too long for column 'image_url'" | Commons URLs for non-Latin file names run past 500 characters | URL columns widened to 2048 characters (the server widens existing ones), and one bad photo link no longer stops a city |
 | 34 | First photo views on the user's PC | Every photo returned 502 | Commons thumbnails are served from `thumb.wikimedia.org`, but only `upload.wikimedia.org` was on the download allow-list | Both Wikimedia image hosts allowed |
 | 35 | Live layer on the user's PC, two days running | "Real places" always said OpenStreetMap could not be reached | Both Overpass servers the app knew were down (502 and timeouts); the one working server (maps.mail.ru) takes over 20 s and was not on the list | Four servers listed; the live layer asks all of them at once and uses the first answer, waiting up to 75 s |
+| 36 | Adding a gym by hand, then re-running the import for Milton | Aspire Climbing, added by hand, was renamed into another OSM place | The import treated every place without an OpenStreetMap id as a generated sample to re-skin | Only the original generated places (ids up to 1541) are re-skinned; places people add in the app are never touched |
 
 Error paths covered by `npm test` (about 57 checks): duplicate email, bad email, empty name, hotel price 0,
 rating 6, latitude 95, trip with no stops, end before start, booking outside the stay (trigger),
