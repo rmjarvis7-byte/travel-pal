@@ -54,7 +54,7 @@ const CITIES = [
   ['Charlotte', 'United States', 35.227100, -80.843100],
   ['Cleveland', 'United States', 41.499300, -81.694400],
   ['Santa Fe', 'United States', 35.687000, -105.937800], // New Mexico
-  ['Memphis', 'United States', 35.149500, -90.049000],
+  ['Sedona', 'United States', 34.869700, -111.761000], // Arizona
   ['Asheville', 'United States', 35.595100, -82.551500],
   ['Anchorage', 'United States', 61.218100, -149.900300],
   ['Ottawa', 'Canada', 45.421500, -75.697200], // already in the original data; listed so it is never added twice
