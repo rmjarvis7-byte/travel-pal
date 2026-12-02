@@ -148,7 +148,7 @@ export async function addToTrip(place, { onSaved } = {}) {
   if (!loggedIn()) { openLogin('Log in or create an account to add places to your trips.'); return; }
   // The showcase traveller's trips come first so the demo flow is one click away.
   const demoFirst = (items) => [...items].sort((a, b) => (b.user_id === 2001) - (a.user_id === 2001));
-  const trips = demoFirst(await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming${mineQs()}`));
+  const trips = demoFirst(await get(`/api/trips?destination_id=${place.destination_id}&when=not-over${mineQs()}`));
   let q = '';
   const list = (items) => items.length
     ? items.map((t) => `<div class="trip-item" data-id="${t.trip_id}" style="border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
@@ -170,7 +170,7 @@ export async function addToTrip(place, { onSaved } = {}) {
   const box = m.root.querySelector('[data-list]');
   m.root.querySelector('[data-q]').addEventListener('input', async (e) => {
     q = e.target.value.trim();
-    const res = await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming${mineQs()}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+    const res = await get(`/api/trips?destination_id=${place.destination_id}&when=not-over${mineQs()}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
     box.innerHTML = list(demoFirst(res));
   });
   box.addEventListener('click', async (e) => {

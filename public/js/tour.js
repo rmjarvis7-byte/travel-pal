@@ -11,8 +11,8 @@ const EXPLORE = [
 const TRIPS = [
   { sel: '#new-trip', title: 'Plan a new trip', body: 'Give it a name and dates, then choose who can see it. You need to be logged in to plan a trip.' },
   { sel: '#trip-q', title: 'Search', body: 'Find any trip you can see, yours or other people’s public ones, by trip name, traveller, city, country, or a place booked on it like a hotel or restaurant. Press / to jump here.' },
-  { sel: '#when', title: 'Upcoming or past', body: 'Switch between trips that have not ended yet, ones that are over, or everything.' },
-  { sel: '#mine-chip', title: 'Just your trips', body: 'Show only your own trips and the ones other people shared with you.' },
+  { sel: '#who', title: 'Mine or others', body: 'Mine shows your own trips and ones shared with you; Others shows everyone else’s public trips. Click it again to see both.' },
+  { sel: '.when-pick', title: 'When?', body: 'Pick All, Past, Current (happening right now) or Upcoming.' },
   { sel: '#trip-list', title: 'Pick a trip', body: 'Click any trip to open its plan. A 🔒 means it is private.', big: true },
   { sel: '.trip-head', title: 'The trip at a glance', body: 'Dates, nights and who is going. On your own trips you can print it, reschedule it or cancel it here.' },
   { sel: '#trip-detail .stop', title: 'Stops and bookings', body: 'Each stop is a city with its arrival and departure. Use Book to add a hotel, restaurant or activity, Map to browse the city, and the bin to remove it.' },

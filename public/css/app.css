@@ -170,6 +170,8 @@ label.field > span .req { color: var(--coral); }
 .search > svg { position: absolute; left: 12px; top: 13px; width: 18px; height: 18px; color: var(--muted); }
 
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.when-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted, #5b707a); }
+.when-pick select { width: auto; padding: 4px 8px; font-size: 12px; height: auto; }
 .chip {
   border: 1px solid var(--line);
   background: var(--paper);

@@ -31,7 +31,7 @@ router.use('/:id', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// GET /api/trips?q=&user_id=&when=upcoming|past|all&destination_id=
+// GET /api/trips?q=&user_id=&when=all|past|current|upcoming&mine=1|others=1&destination_id=
 router.get('/', wrap(async (req, res) => {
   const where = [];
   const params = [];
@@ -43,6 +43,11 @@ router.get('/', wrap(async (req, res) => {
     const me = requireLogin(req);
     where.push('(t.user_id = ? OR EXISTS (SELECT 1 FROM trip_share s2 WHERE s2.trip_id = t.trip_id AND s2.user_id = ?))');
     params.push(me.user_id, me.user_id);
+  }
+  if (f.others === '1' && req.user) {
+    // Not yours and not shared with you.
+    where.push('(t.user_id <> ? AND NOT EXISTS (SELECT 1 FROM trip_share s3 WHERE s3.trip_id = t.trip_id AND s3.user_id = ?))');
+    params.push(req.user.user_id, req.user.user_id);
   }
   if (f.user_id) { where.push('t.user_id = ?'); params.push(v.int(f.user_id, 'Traveller')); }
   if (f.q) {
@@ -59,7 +64,9 @@ router.get('/', wrap(async (req, res) => {
     where.push('EXISTS (SELECT 1 FROM trip_destination td3 WHERE td3.trip_id = t.trip_id AND td3.destination_id = ?)');
     params.push(v.int(f.destination_id, 'City'));
   }
-  if (f.when === 'upcoming') where.push('t.end_date >= CURDATE()');
+  if (f.when === 'upcoming') where.push('t.start_date > CURDATE()');
+  if (f.when === 'not-over') where.push('t.end_date >= CURDATE()'); // current + upcoming (adding to a trip)
+  if (f.when === 'current') where.push('t.start_date <= CURDATE() AND t.end_date >= CURDATE()');
   if (f.when === 'past') where.push('t.end_date < CURDATE()');
   const rows = await query(res.locals.sql, `
     SELECT t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name AS traveller, u.email, t.visibility,

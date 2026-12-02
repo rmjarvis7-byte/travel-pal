@@ -10,7 +10,7 @@ import { createMap, pinIcon, stopIcon } from './map.js';
 import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
 
 let root;
-const state = { days: null, tripBounds: null, q: '', when: 'upcoming', city: null, userId: null, mine: false, trips: [], trip: null, map: null, layer: null };
+const state = { days: null, tripBounds: null, q: '', when: 'all', city: null, userId: null, who: '', trips: [], trip: null, map: null, layer: null };
 
 export function mountTrips(el) {
   root = el;
@@ -20,10 +20,13 @@ export function mountTrips(el) {
         <div class="row"><h2 class="grow">Trips</h2><button class="btn primary sm" id="new-trip">${ICON.plus} New trip</button></div>
         <div class="search">${ICON.search}<input class="input" id="trip-q" placeholder="Trip, traveller, city or place…"><span class="kbd-hint">/</span></div>
         <div class="row">
-          <div class="chips" id="when">
-            ${[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All']].map(([k, l]) => `<span class="chip ${k === state.when ? 'on hotel' : ''}" data-w="${k}">${l}</span>`).join('')}
+          <div class="chips" id="who">
+            <span class="chip" data-who="mine" title="Your trips and trips shared with you">Mine</span>
+            <span class="chip" data-who="others" title="Everyone else's public trips">Others</span>
           </div>
-          <span class="chip" id="mine-chip" title="Your trips and trips shared with you">Mine</span>
+          <label class="when-pick" title="Filter by date">When?
+            <select class="input" id="when">${[['all', 'All'], ['past', 'Past'], ['current', 'Current'], ['upcoming', 'Upcoming']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+          </label>
           <div class="spacer"></div><span class="muted small" id="trip-count"></span>
         </div>
         <div id="trip-filter-note" class="hidden"></div>
@@ -31,52 +34,46 @@ export function mountTrips(el) {
       <div class="scroll" id="trip-list"></div>
     </div>
     <div class="detail" id="trip-detail"></div>`;
-  root.querySelector('#mine-chip').addEventListener('click', () => {
-    if (!loggedIn()) { openLogin('Log in to see your own trips.'); return; }
-    location.hash = state.mine ? '#/trips' : '#/trips?mine=1';
-  });
+  // Mine / Others: click one to filter, click it again to see everyone's.
+  root.querySelectorAll('#who .chip').forEach((c) => c.addEventListener('click', () => {
+    const w = c.dataset.who;
+    if (!loggedIn()) { openLogin(w === 'mine' ? 'Log in to see your own trips.' : 'Log in so we know which trips are yours.'); return; }
+    location.hash = state.who === w ? '#/trips' : `#/trips?${w}=1`;
+  }));
   root.querySelector('#new-trip').addEventListener('click', () => !loggedIn() ? openLogin('Log in or create an account to plan a trip.') : newTripForm({ onSaved: (t) => { location.hash = `#/trips/${t.trip_id}`; loadList(); } }));
   let timer;
   root.querySelector('#trip-q').addEventListener('input', (e) => {
     clearTimeout(timer);
     timer = setTimeout(() => { state.q = e.target.value.trim(); loadList(); }, 220);
   });
-  root.querySelectorAll('#when .chip').forEach((c) => c.addEventListener('click', () => {
-    state.when = c.dataset.w;
-    syncWhen();
+  root.querySelector('#when').addEventListener('change', (e) => {
+    state.when = e.target.value;
     loadList();
-  }));
+  });
 }
 
 /** Router: #/trips, #/trips/<id>, #/trips?city=<id>, #/trips?user=<id> */
 export async function showTrips(params = [], query = {}) {
   const city = query.city ? Number(query.city) : null;
   const user = query.user ? Number(query.user) : null;
-  const mine = query.mine === '1' && loggedIn();
-  if (city !== state.city || user !== state.userId || mine !== state.mine || !state.trips.length) {
+  const who = !loggedIn() ? '' : query.mine === '1' ? 'mine' : query.others === '1' ? 'others' : '';
+  if (city !== state.city || user !== state.userId || who !== state.who || !state.trips.length) {
     state.city = city;
     state.userId = user;
-    state.mine = mine;
-    root.querySelector('#mine-chip').classList.toggle('on', mine);
-    root.querySelector('#mine-chip').classList.toggle('hotel', mine);
-    if (user || city || mine) state.when = 'all';
+    state.who = who;
+    root.querySelectorAll('#who .chip').forEach((c) => { c.classList.toggle('on', c.dataset.who === who); c.classList.toggle('hotel', c.dataset.who === who); });
     syncWhen();
     await loadList();
   }
   const id = idFrom(params[0]); // "homecoming-weekend-3001" or an old "3001"
   if (id) openTrip(id, { link: true });
   else if (!state.trip) {
-    const first = (!state.q && !state.city && !state.userId && !state.mine && demoTrips?.[0]) || state.trips[0];
+    const first = (!state.q && !state.city && !state.userId && !state.who && demoTrips?.[0]) || state.trips[0];
     if (first) openTrip(first.trip_id); else renderEmptyDetail();
   }
 }
 
-function syncWhen() {
-  root.querySelectorAll('#when .chip').forEach((x) => {
-    x.classList.toggle('on', x.dataset.w === state.when);
-    x.classList.toggle('hotel', x.dataset.w === state.when);
-  });
-}
+function syncWhen() { root.querySelector('#when').value = state.when; }
 
 async function loadList() {
   if (!state.trips.length) root.querySelector('#trip-list').innerHTML = skeleton(8);
@@ -84,7 +81,7 @@ async function loadList() {
   if (state.q) qs.set('q', state.q);
   if (state.city) qs.set('destination_id', state.city);
   if (state.userId) qs.set('user_id', state.userId);
-  if (state.mine) qs.set('mine', '1');
+  if (state.who) qs.set(state.who, '1');
   const note = root.querySelector('#trip-filter-note');
   if (state.city || state.userId) {
     note.className = 'alert info';
@@ -117,16 +114,16 @@ async function loadDemo() {
 
 function renderList() {
   const box = root.querySelector('#trip-list');
-  const showDemo = !state.q && !state.city && !state.userId && !state.mine && demoTrips?.length;
+  const showDemo = state.when === 'all' && !state.q && !state.city && !state.userId && !state.who && demoTrips?.length;
   const demoIds = new Set(showDemo ? demoTrips.map((t) => t.trip_id) : []);
   const rest = state.trips.filter((t) => !demoIds.has(t.trip_id));
   box.innerHTML = (showDemo ? `
       <div class="list-label"><span>★ Demo trips</span><a href="#/trips?user=${DEMO_USER}">all of Alex's trips</a></div>
       ${demoTrips.map((t) => tripItem(t, 'demo')).join('')}
-      <div class="list-label"><span>${state.when === 'all' ? 'All trips' : state.when === 'past' ? 'Past trips' : 'Upcoming trips'}</span></div>` : '')
+      <div class="list-label"><span>${{ all: 'All trips', past: 'Past trips', current: 'Trips happening now', upcoming: 'Upcoming trips' }[state.when]}</span></div>` : '')
     + (rest.length ? rest.map((t) => tripItem(t)).join('') : emptyState({
       title: state.q ? `No trips match “${state.q}”` : 'No trips here',
-      text: state.q ? 'Search by trip name, traveller or city.' : state.when === 'upcoming' ? 'Try Past or All.' : '',
+      text: state.q ? 'Search by trip name, traveller, city, country or a booked place.' : state.when !== 'all' ? 'Try When? All.' : '',
       action: state.q ? 'Clear search' : '', actionId: 'trip-clear', pad: 30 }));
   box.querySelector('#trip-clear')?.addEventListener('click', () => { state.q = ''; root.querySelector('#trip-q').value = ''; loadList(); });
   box.querySelectorAll('[data-id]').forEach((el) => el.addEventListener('click', () => (location.hash = `#/trips/${el.dataset.id}`)));
