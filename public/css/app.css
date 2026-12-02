@@ -339,6 +339,8 @@ label.field > span .req { color: var(--coral); }
 }
 .city-dot.showcase { background: var(--teal); color: var(--ink); }
 .city-dot.placed { background: var(--ink); }
+.city-dot.country { background: rgba(14, 124, 134, .92); font-size: 13px; border-width: 3px; cursor: pointer; }
+.city-dot.country:hover { transform: scale(1.1); }
 .city-label {
   background: transparent;
   border: 0;

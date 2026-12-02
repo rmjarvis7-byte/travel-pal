@@ -5,7 +5,7 @@ import {
   get, del, patch, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, priceLabel, subLabel,
   confirmBox, plural, typeahead, fmtRange, skeleton, emptyState, placeThumb, kindLine, citySlug, placeSeg, idFrom, slug,
 } from './ui.js';
-import { createMap, pinIcon, cityIcon } from './map.js';
+import { createMap, pinIcon, cityIcon, countryIcon } from './map.js';
 import { placeForm, addToTrip, newTripForm, cityForm } from './dialogs.js';
 import { createOsmLayer } from './osmlayer.js';
 
@@ -62,6 +62,12 @@ export function mountExplore(el) {
   state.nearbyLayer = L.layerGroup().addTo(state.map);
   state.areaLayer = L.layerGroup().addTo(state.map);
   state.map.on('click', onMapClick);
+  // Zoomed far out the map shows one bubble per country; zoom in for every city.
+  let wasCountryView = null;
+  state.map.on('zoomend', () => {
+    const now = countryView();
+    if (now !== wasCountryView) { wasCountryView = now; drawCities(); }
+  });
   state.osm = createOsmLayer(state.map, { getCity: () => state.city, onImported: (row) => reloadCity(row.attraction_id) });
 
   typeahead(root.querySelector('#city-search'), {
@@ -108,7 +114,7 @@ export async function showExplore(params = [], query = {}) {
   else if (cityId && placeId) focusPlace(placeId);
   else if (!cityId && query.country) { history.replaceState(null, '', `#/explore/country/${slug(query.country)}`); await state.citiesLoaded; showCountry(query.country); }
   else if (!cityId && state.city) closeCity();
-  else if (!cityId && state.country) { state.country = null; renderWorldSidebar(); state.map.flyTo([30, 0], 2, { duration: 0.8 }); }
+  else if (!cityId && state.country) { state.country = null; renderWorldSidebar(); drawCities(); state.map.flyTo([30, 0], 2, { duration: 0.8 }); }
 }
 
 async function loadCities() {
@@ -123,10 +129,33 @@ async function loadCities() {
   if (!state.city) renderWorldSidebar();
 }
 
+// Below this zoom the world map groups cities into one bubble per country.
+const COUNTRY_ZOOM = 4;
+const countryView = () => state.map.getZoom() < COUNTRY_ZOOM;
+
 function drawCities() {
   state.cityLayer.clearLayers();
   if (state.city) return; // inside a city the bubbles would cover its pins
-  for (const d of state.cities) {
+  let cities = state.cities;
+  if (countryView()) {
+    const groups = new Map();
+    for (const d of state.cities) {
+      if (!groups.has(d.country)) groups.set(d.country, []);
+      groups.get(d.country).push(d);
+    }
+    cities = [];
+    for (const [country, list] of groups) {
+      // The country being looked at keeps its city pins.
+      if (country === state.country) { cities.push(...list); continue; }
+      const lat = list.reduce((s, c) => s + Number(c.latitude), 0) / list.length;
+      const lng = list.reduce((s, c) => s + Number(c.longitude), 0) / list.length;
+      const places = list.reduce((s, c) => s + c.attractions, 0);
+      state.cityLayer.addLayer(L.marker([lat, lng], { icon: countryIcon(list.length), riseOnHover: true })
+        .bindTooltip(`<b>${esc(country)}</b><br>${list.length} ${list.length === 1 ? 'city' : 'cities'} · ${places} places<br><span class="muted">Click to see ${list.length === 1 ? 'it' : 'them'}</span>`, { direction: 'top', offset: [0, -12] })
+        .on('click', () => (location.hash = `#/explore/country/${slug(country)}`)));
+    }
+  }
+  for (const d of cities) {
     const m = L.marker([d.latitude, d.longitude], { icon: cityIcon(d, isShowcase(d)), riseOnHover: true, zIndexOffset: isShowcase(d) ? 1000 : 0 })
       .bindTooltip(`<b>${esc(d.city)}</b>, ${esc(d.country)}<br>${d.hotels} hotels · ${d.restaurants} restaurants · ${d.activities} activities`, { direction: 'top', offset: [0, -10] })
       .on('click', () => (location.hash = `#/explore/${citySlug(d)}`));
@@ -227,6 +256,7 @@ function showCountry(key) {
   if (!list.length) { history.replaceState(null, '', '#/explore'); toast(`No cities found for “${key}”.`, 'err'); return; }
   if (state.city) closeCity({ fly: false });
   state.country = list[0].country;
+  drawCities(); // its own cities show as pins even while zoomed out
   state.map.flyToBounds(L.latLngBounds(list.map((c) => [c.latitude, c.longitude])).pad(0.15), { maxZoom: 10, duration: 0.8 });
   const t = list.reduce((s, c) => ({ h: s.h + c.hotels, r: s.r + c.restaurants, a: s.a + c.activities }), { h: 0, r: 0, a: 0 });
   const side = root.querySelector('#side');

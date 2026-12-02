@@ -130,6 +130,17 @@ export function stopIcon(n) {
   });
 }
 
+/** Bubble for a country on the zoomed-out world map, showing how many cities it has. */
+export function countryIcon(n) {
+  const s = Math.round(26 + Math.min(1, n / 30) * 18);
+  return L.divIcon({
+    className: '',
+    iconSize: [s, s],
+    iconAnchor: [s / 2, s / 2],
+    html: `<div class="city-dot country" style="width:${s}px;height:${s}px">${n}</div>`,
+  });
+}
+
 /** Bubble for a city on the world map, sized by how many places it has. */
 export function cityIcon(d, showcase) {
   const s = Math.round(18 + Math.min(1, d.attractions / 40) * 18);
