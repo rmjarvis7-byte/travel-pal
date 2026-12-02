@@ -3,7 +3,7 @@
 // places; book any place onto a trip.
 import {
   get, del, patch, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, priceLabel, subLabel,
-  confirmBox, plural, typeahead, fmtRange, skeleton, emptyState, placeThumb, kindLine, citySlug, placeSeg, idFrom,
+  confirmBox, plural, typeahead, fmtRange, skeleton, emptyState, placeThumb, kindLine, citySlug, placeSeg, idFrom, slug,
 } from './ui.js';
 import { createMap, pinIcon, cityIcon } from './map.js';
 import { placeForm, addToTrip, newTripForm, cityForm } from './dialogs.js';
@@ -67,13 +67,26 @@ export function mountExplore(el) {
   typeahead(root.querySelector('#city-search'), {
     fetcher: async (q) => {
       const ql = q.toLowerCase();
-      return state.cities.filter((c) => c.city.toLowerCase().includes(ql) || c.country.toLowerCase().includes(ql))
+      const qs = slug(q);
+      // Whole countries first ("All of Canada"), then the matching cities.
+      const counts = new Map();
+      for (const c of state.cities) counts.set(c.country, (counts.get(c.country) || 0) + 1);
+      const countries = [...counts].filter(([name, n]) => n > 1 && qs && slug(name).includes(qs))
+        .sort((a, b) => (slug(b[0]).startsWith(qs) - slug(a[0]).startsWith(qs)) || b[1] - a[1])
+        .slice(0, 3).map(([country, n]) => ({ kind: 'country', country, n }));
+      const cities = state.cities.filter((c) => c.city.toLowerCase().includes(ql) || c.country.toLowerCase().includes(ql))
         .sort((a, b) => (isShowcase(b) - isShowcase(a)) || (a.city.toLowerCase().startsWith(ql) ? -1 : 1))
         .slice(0, 12);
+      return [...countries, ...cities];
     },
-    render: (d) => `${ICON.pin}<div class="grow"><b>${esc(d.city)}</b> <span class="sub">${esc(d.country)}</span></div>
+    render: (d) => d.kind === 'country'
+      ? `${ICON.search}<div class="grow"><b>All of ${esc(d.country)}</b></div><span class="sub">${d.n} ${d.n === 1 ? 'city' : 'cities'}</span>`
+      : `${ICON.pin}<div class="grow"><b>${esc(d.city)}</b> <span class="sub">${esc(d.country)}</span></div>
       ${isShowcase(d) ? '<span class="showcase-badge">SHOWCASE</span>' : isPlaced(d) ? '<span class="tag teal">PLACED</span>' : `<span class="sub">${d.attractions} places</span>`}`,
-    onSelect: (d) => { root.querySelector('#city-search').value = ''; openCity(d.destination_id); },
+    onSelect: (d) => {
+      root.querySelector('#city-search').value = '';
+      location.hash = d.kind === 'country' ? `#/explore/country/${slug(d.country)}` : `#/explore/${citySlug(d)}`;
+    },
     emptyText: 'No city matches. You can add one from the world view.',
   });
 
@@ -82,8 +95,9 @@ export function mountExplore(el) {
 
 /** Called by the router: #/explore or #/explore/<city>[/<place>], where <city> is
  *  "london-canada" (or an old numeric id) and <place> is "royal-ontario-museum-181" (or "181"). */
-export async function showExplore(params = []) {
+export async function showExplore(params = [], query = {}) {
   setTimeout(() => state.map.invalidateSize(), 0);
+  if (params[0] === 'country' && params[1]) { await state.citiesLoaded; showCountry(params[1]); return; }
   let cityId = /^\d+$/.test(params[0] || '') ? Number(params[0]) : null;
   if (params[0] && !cityId) {
     await state.citiesLoaded;
@@ -92,7 +106,9 @@ export async function showExplore(params = []) {
   const placeId = idFrom(params[1]);
   if (cityId && (!state.city || state.city.destination_id !== cityId)) openCity(cityId, placeId);
   else if (cityId && placeId) focusPlace(placeId);
+  else if (!cityId && query.country) { history.replaceState(null, '', `#/explore/country/${slug(query.country)}`); await state.citiesLoaded; showCountry(query.country); }
   else if (!cityId && state.city) closeCity();
+  else if (!cityId && state.country) { state.country = null; renderWorldSidebar(); state.map.flyTo([30, 0], 2, { duration: 0.8 }); }
 }
 
 async function loadCities() {
@@ -205,7 +221,32 @@ async function drawAreas() {
   }
 }
 
-function closeCity() {
+/** #/explore/country/canada: fit the map to that country's cities and list them. */
+function showCountry(key) {
+  const list = state.cities.filter((c) => slug(c.country) === slug(key)).sort((a, b) => a.city.localeCompare(b.city));
+  if (!list.length) { history.replaceState(null, '', '#/explore'); toast(`No cities found for “${key}”.`, 'err'); return; }
+  if (state.city) closeCity({ fly: false });
+  state.country = list[0].country;
+  state.map.flyToBounds(L.latLngBounds(list.map((c) => [c.latitude, c.longitude])).pad(0.15), { maxZoom: 10, duration: 0.8 });
+  const t = list.reduce((s, c) => ({ h: s.h + c.hotels, r: s.r + c.restaurants, a: s.a + c.activities }), { h: 0, r: 0, a: 0 });
+  const side = root.querySelector('#side');
+  side.innerHTML = `
+    <div class="pad">
+      <button class="btn sm" id="back-world">← All cities</button>
+      <h1 style="margin-top:12px">${esc(state.country)}</h1>
+      <p class="muted" style="margin:6px 0 10px">${list.length} ${list.length === 1 ? 'city' : 'cities'}, ${t.h} hotels, ${t.r} restaurants and ${t.a} activities. Click a city to explore it.</p>
+    </div>
+    ${list.map((d) => `
+      <div class="place" data-city="${citySlug(d)}">
+        <div class="ico" style="background:var(--sand-2);color:var(--ink)">${ICON.pin}</div>
+        <div class="grow"><div class="name">${esc(d.city)}</div><div class="meta">${d.hotels} hotels · ${d.restaurants} restaurants · ${d.activities} activities</div></div>
+        ${isShowcase(d) ? '<span class="showcase-badge">SHOWCASE</span>' : isPlaced(d) ? '<span class="tag teal">PLACED</span>' : ''}
+      </div>`).join('')}`;
+  side.querySelector('#back-world').addEventListener('click', () => (location.hash = '#/explore'));
+  side.querySelectorAll('[data-city]').forEach((el) => el.addEventListener('click', () => (location.hash = `#/explore/${el.dataset.city}`)));
+}
+
+function closeCity({ fly = true } = {}) {
   setMode(null);
   state.city = null;
   state.places = [];
@@ -217,7 +258,8 @@ function closeCity() {
   root.querySelector('#map-note').classList.add('hidden');
   state.osm.setVisible(false);
   drawCities();
-  state.map.flyTo([30, 0], 2, { duration: 0.8 });
+  state.country = null;
+  if (fly) state.map.flyTo([30, 0], 2, { duration: 0.8 });
   renderWorldSidebar();
 }
 
