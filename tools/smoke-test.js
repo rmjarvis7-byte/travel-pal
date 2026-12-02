@@ -2,16 +2,25 @@
 // against a running server (npm start), then cleans up after itself.
 //   npm test            (server on http://localhost:3000)
 //   BASE=http://localhost:4000 npm test
+// Most checks run as a temporary admin that the test creates in MySQL (using
+// the .env settings) and deletes at the end, so no password is stored here.
+require('dotenv').config();
+const crypto = require('crypto');
+const mysql = require('mysql2/promise');
+const { hashPassword } = require('../lib/auth');
+
 const BASE = process.env.BASE || 'http://localhost:3000';
 let passed = 0;
 let failed = 0;
+const jar = {}; // who -> session cookie
+let as = 'admin';
 
-async function call(method, path, body) {
-  const res = await fetch(BASE + path, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
+async function call(method, path, body, who = as) {
+  const headers = body ? { 'Content-Type': 'application/json' } : {};
+  if (jar[who]) headers.Cookie = jar[who];
+  const res = await fetch(BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const set = res.headers.get('set-cookie');
+  if (set && who !== 'guest') jar[who] = set.split(';')[0];
   const json = await res.json();
   return { status: res.status, ...json };
 }
@@ -24,13 +33,57 @@ const expectError = async (name, p, status, re) => {
   return r;
 };
 
+let db;
+let adminId;
 (async () => {
   const stamp = Date.now();
   console.log('Travel Pal API smoke test against', BASE);
 
+  console.log('\nLogins and permissions');
+  const health = await call('GET', '/api/health');
+  check('server is up', health.ok);
+  db = await mysql.createConnection({
+    host: process.env.DB_HOST || 'localhost', port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME || 'travel_pal',
+  });
+  const lon = (await call('GET', '/api/destinations?q=London')).data.find((d) => d.country === 'Canada');
+  const adminName = `smoke_admin_${stamp}`.slice(0, 30);
+  const adminPw = crypto.randomBytes(12).toString('hex');
+  const [ins] = await db.query("INSERT INTO app_user (name, email, username, password_hash, role) VALUES ('Smoke Admin', ?, ?, ?, 'admin')",
+    [`${adminName}@example.com`, adminName, hashPassword(adminPw)]);
+  adminId = ins.insertId;
+  check('guest is not logged in', (await call('GET', '/api/auth/me', null, 'guest')).data === null);
+  await expectError('wrong password refused', call('POST', '/api/auth/login', { username: adminName, password: 'nope' }, 'guest'), 401);
+  const login = await call('POST', '/api/auth/login', { username: adminName, password: adminPw }, 'admin');
+  check('admin logs in', login.ok && login.data.role === 'admin' && !!jar.admin);
+  const uname = `smoke_${stamp}`.slice(0, 30);
+  const signup = await call('POST', '/api/auth/signup', { username: uname, name: 'Smoke User', email: `u.${stamp}@example.com`, password: 'password123' }, 'user');
+  check('a new user can sign up and is logged in', signup.ok && signup.data.role === 'user' && !!jar.user);
+  await expectError('duplicate username refused', call('POST', '/api/auth/signup', { username: uname, name: 'X', email: `v.${stamp}@example.com`, password: 'password123' }, 'guest'), 409, /taken/);
+  await expectError('short password refused', call('POST', '/api/auth/signup', { username: `x${stamp}`.slice(0, 30), name: 'X', email: `w.${stamp}@example.com`, password: 'short' }, 'guest'), 400);
+  const userSql = await call('GET', '/api/destinations?q=Paris', null, 'user');
+  check('non-admins get no SQL', userSql.ok && userSql.sql.length === 0);
+  await expectError('a guest cannot plan a trip', call('POST', '/api/trips', { trip_name: 'X' }, 'guest'), 401);
+  await expectError('a user cannot move a pin', call('PATCH', '/api/attractions/1/location', { latitude: 1, longitude: 1 }, 'user'), 403);
+  await expectError('a user cannot add a city', call('POST', '/api/destinations', { city: 'Nope', country: 'Nowhere', latitude: 1, longitude: 1 }, 'user'), 403);
+  const found = await call('GET', `/api/users?q=${uname}`, null, 'guest');
+  check('search travellers by username, without emails', found.ok && found.data[0]?.username === uname && found.data[0].email === undefined);
+  const ptrip = await call('POST', '/api/trips', { trip_name: 'Private smoke', start_date: '2027-05-01', end_date: '2027-05-03', visibility: 'private',
+    stops: [{ destination_id: lon.destination_id, arrival_date: '2027-05-01 15:00', departure_date: '2027-05-03 11:00' }] }, 'user');
+  check('a user plans their own private trip', ptrip.ok && ptrip.data.visibility === 'private' && ptrip.data.can_edit);
+  const pid = ptrip.data?.trip_id;
+  await expectError('a guest cannot see a private trip', call('GET', `/api/trips/${pid}`, null, 'guest'), 404);
+  const shared = await call('POST', `/api/trips/${pid}/shares`, { username: adminName }, 'user');
+  check('the owner shares it by username', shared.ok && shared.data.shares.some((u) => u.username === adminName));
+  await expectError('a guest cannot change a public trip', call('DELETE', '/api/trips/3001', null, 'guest'), 401);
+  const pub = await call('PUT', `/api/trips/${pid}/visibility`, { visibility: 'public' }, 'user');
+  check('the owner makes it public', pub.ok && pub.data.visibility === 'public');
+  const asGuest = await call('GET', `/api/trips/${pid}`, null, 'guest');
+  check('a public trip is visible to guests, read only, without email', asGuest.ok && !asGuest.data.can_edit && asGuest.data.email === undefined);
+  check('the owner deletes their trip', (await call('DELETE', `/api/trips/${pid}`, null, 'user')).ok);
+  check('a user can delete their own account', (await call('DELETE', `/api/users/${signup.data.user_id}`, null, 'user')).ok);
+
   console.log('\nCities and search');
-  const cities = await call('GET', '/api/destinations?q=London');
-  const lon = cities.data.find((d) => d.country === 'Canada');
   check('London, Ontario exists with places', lon && lon.attractions >= 40);
   const toronto = (await call('GET', '/api/destinations?q=Toronto')).data[0];
   const search = await call('GET', `/api/attractions?destination_id=${lon.destination_id}&type=activity&max_price=20&min_rating=4`);
@@ -165,5 +218,11 @@ const expectError = async (name, p, status, re) => {
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);
+  await cleanup();
   process.exit(failed ? 1 : 0);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch(async (e) => { console.error(e); await cleanup(); process.exit(1); });
+
+async function cleanup() {
+  try { if (db && adminId) await db.query('DELETE FROM app_user WHERE user_id = ?', [adminId]); } catch { /* best effort */ }
+  try { await db?.end(); } catch { /* already closed */ }
+}

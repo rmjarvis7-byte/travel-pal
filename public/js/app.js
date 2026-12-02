@@ -6,6 +6,8 @@ import { mountInsights, showInsights } from './insights.js';
 import { mountTravellers, showTravellers } from './travellers.js';
 import { mountGuide, showGuide } from './guide.js';
 import { startTour } from './tour.js';
+import { loadSession } from './account.js';
+import { isAdmin } from './ui.js';
 
 const views = {
   explore: { mount: mountExplore, show: showExplore },
@@ -69,7 +71,8 @@ function offlineHint(err) {
   return `Check that MySQL 8.0 is running and the values in <code>.env</code> are right. (${esc(err)})`;
 }
 
-route();
+// Who is signed in decides which buttons show, so find out before the first view.
+loadSession().finally(route);
 
 document.getElementById('tour-help').addEventListener('click', () => { if (!location.hash.startsWith('#/explore') && location.hash) location.hash = '#/explore'; setTimeout(() => startTour(true), 400); });
 if (!location.hash || location.hash.startsWith('#/explore')) setTimeout(() => startTour(), 900);
@@ -85,7 +88,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '/') {
     const input = document.querySelector('.view.active .search input, .view.active input.input');
     if (input) { e.preventDefault(); input.focus(); input.select(); }
-  } else if (e.key === 's' || e.key === 'S') sqlConsole.toggle();
+  } else if ((e.key === 's' || e.key === 'S') && isAdmin()) sqlConsole.toggle();
   else if (/^[1-5]$/.test(e.key)) location.hash = `#/${Object.keys(views)[Number(e.key) - 1]}`;
 });
 

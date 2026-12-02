@@ -751,3 +751,40 @@ a.btn, a.btn:hover { text-decoration: none; }
 .osm-pop h3 { margin-top: 8px; }
 .osm-pop code { font-size: 10px; }
 .osm-pop .row { padding-right: 24px; }
+
+/* ---- Accounts and roles ------------------------------------------------------ */
+.account { display: flex; align-items: center; }
+.acct-btn { display: flex; align-items: center; gap: 7px; border: 1px solid rgba(255, 255, 255, .2); background: transparent; color: #fff; padding: 4px 10px 4px 4px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 12px; }
+.acct-btn:hover { background: rgba(255, 255, 255, .08); }
+.acct-btn.login { padding: 6px 14px; background: var(--teal); color: var(--ink); border-color: transparent; font-weight: 600; }
+.acct-av { width: 22px; height: 22px; border-radius: 50%; background: var(--teal); color: var(--ink); display: grid; place-items: center; font-weight: 700; }
+.acct-role { background: var(--coral); color: #fff; border-radius: 999px; padding: 0 6px; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+@media (max-width: 720px) { .acct-name { display: none; } }
+
+/* Admin tools: hidden for everyone else (the server refuses them anyway). */
+body:not(.role-admin) #sql-toggle,
+body:not(.role-admin) #sql-drawer,
+body:not(.role-admin) #add-city,
+body:not(.role-admin) #add-place,
+body:not(.role-admin) #rm-city,
+body:not(.role-admin) #save-move,
+body:not(.role-admin) [data-act="edit"],
+body:not(.role-admin) [data-act="move"],
+body:not(.role-admin) [data-act="delete"],
+body:not(.role-admin) [data-act="import"],
+body:not(.role-admin) .osm-pop .muted.small:has(code),
+body:not(.role-admin) #add-user,
+body:not(.role-admin) #view-travellers [data-edit],
+body:not(.role-admin) #view-travellers [data-del],
+body:not(.role-admin) #view-travellers [data-plan],
+body:not(.role-admin) .card:has(#price-form) { display: none !important; }
+
+/* Someone else's trip: read only. */
+.readonly #edit-trip, .readonly #del-trip, .readonly #add-stop, .readonly [data-book], .readonly [data-rmstop],
+.readonly [data-rmbk], .readonly [data-editbk], .readonly .day-add { display: none !important; }
+
+.vis-tag { display: inline-flex; align-items: center; gap: 4px; }
+.share-box { display: grid; gap: 8px; }
+.share-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.share-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--sand-2); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; }
+.share-chip button { border: 0; background: transparent; cursor: pointer; color: var(--muted, #667); padding: 0 6px; font-size: 15px; line-height: 1; }

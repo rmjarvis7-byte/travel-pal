@@ -3,12 +3,14 @@
 import {
   get, del, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, subLabel, confirmBox, plural,
   fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays, emptyState, placeThumb, idFrom, tripSeg, citySlug, placeSeg,
+  post, put, loggedIn, typeahead,
 } from './ui.js';
+import { openLogin } from './account.js';
 import { createMap, pinIcon, stopIcon } from './map.js';
 import { newTripForm, editTripForm, addStopForm, bookingForm } from './dialogs.js';
 
 let root;
-const state = { days: null, tripBounds: null, q: '', when: 'upcoming', city: null, userId: null, trips: [], trip: null, map: null, layer: null };
+const state = { days: null, tripBounds: null, q: '', when: 'upcoming', city: null, userId: null, mine: false, trips: [], trip: null, map: null, layer: null };
 
 export function mountTrips(el) {
   root = el;
@@ -21,6 +23,7 @@ export function mountTrips(el) {
           <div class="chips" id="when">
             ${[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All']].map(([k, l]) => `<span class="chip ${k === state.when ? 'on hotel' : ''}" data-w="${k}">${l}</span>`).join('')}
           </div>
+          <span class="chip" id="mine-chip" title="Your trips and trips shared with you">Mine</span>
           <div class="spacer"></div><span class="muted small" id="trip-count"></span>
         </div>
         <div id="trip-filter-note" class="hidden"></div>
@@ -28,7 +31,11 @@ export function mountTrips(el) {
       <div class="scroll" id="trip-list"></div>
     </div>
     <div class="detail" id="trip-detail"></div>`;
-  root.querySelector('#new-trip').addEventListener('click', () => newTripForm({ onSaved: (t) => { location.hash = `#/trips/${t.trip_id}`; loadList(); } }));
+  root.querySelector('#mine-chip').addEventListener('click', () => {
+    if (!loggedIn()) { openLogin('Log in to see your own trips.'); return; }
+    location.hash = state.mine ? '#/trips' : '#/trips?mine=1';
+  });
+  root.querySelector('#new-trip').addEventListener('click', () => !loggedIn() ? openLogin('Log in or create an account to plan a trip.') : newTripForm({ onSaved: (t) => { location.hash = `#/trips/${t.trip_id}`; loadList(); } }));
   let timer;
   root.querySelector('#trip-q').addEventListener('input', (e) => {
     clearTimeout(timer);
@@ -45,17 +52,21 @@ export function mountTrips(el) {
 export async function showTrips(params = [], query = {}) {
   const city = query.city ? Number(query.city) : null;
   const user = query.user ? Number(query.user) : null;
-  if (city !== state.city || user !== state.userId || !state.trips.length) {
+  const mine = query.mine === '1' && loggedIn();
+  if (city !== state.city || user !== state.userId || mine !== state.mine || !state.trips.length) {
     state.city = city;
     state.userId = user;
-    if (user || city) state.when = 'all';
+    state.mine = mine;
+    root.querySelector('#mine-chip').classList.toggle('on', mine);
+    root.querySelector('#mine-chip').classList.toggle('hotel', mine);
+    if (user || city || mine) state.when = 'all';
     syncWhen();
     await loadList();
   }
   const id = idFrom(params[0]); // "homecoming-weekend-3001" or an old "3001"
   if (id) openTrip(id, { link: true });
   else if (!state.trip) {
-    const first = (!state.q && !state.city && !state.userId && demoTrips?.[0]) || state.trips[0];
+    const first = (!state.q && !state.city && !state.userId && !state.mine && demoTrips?.[0]) || state.trips[0];
     if (first) openTrip(first.trip_id); else renderEmptyDetail();
   }
 }
@@ -73,6 +84,7 @@ async function loadList() {
   if (state.q) qs.set('q', state.q);
   if (state.city) qs.set('destination_id', state.city);
   if (state.userId) qs.set('user_id', state.userId);
+  if (state.mine) qs.set('mine', '1');
   const note = root.querySelector('#trip-filter-note');
   if (state.city || state.userId) {
     note.className = 'alert info';
@@ -89,9 +101,9 @@ async function loadList() {
 
 const tripItem = (t, cls = '') => `
     <div class="trip-item ${cls} ${state.trip?.trip_id === t.trip_id ? 'active' : ''}" data-id="${t.trip_id}">
-      <div class="row"><div class="t grow">${esc(t.trip_name)}</div><span class="muted small">#${t.trip_id}</span></div>
+      <div class="row"><div class="t grow">${t.visibility === 'private' ? '🔒 ' : ''}${esc(t.trip_name)}</div><span class="muted small">#${t.trip_id}</span></div>
       <div class="r">${esc(t.route || 'No stops yet')}</div>
-      <div class="m">${esc(t.traveller)} · ${fmtRange(t.start_date, t.end_date)} · ${plural(t.bookings, 'booking')}</div>
+      <div class="m">${esc(t.traveller)}${t.username ? ` (@${esc(t.username)})` : ''} · ${fmtRange(t.start_date, t.end_date)} · ${plural(t.bookings, 'booking')}</div>
     </div>`;
 
 // The showcase traveller's trips are pinned above the list so first-time
@@ -105,7 +117,7 @@ async function loadDemo() {
 
 function renderList() {
   const box = root.querySelector('#trip-list');
-  const showDemo = !state.q && !state.city && !state.userId && demoTrips?.length;
+  const showDemo = !state.q && !state.city && !state.userId && !state.mine && demoTrips?.length;
   const demoIds = new Set(showDemo ? demoTrips.map((t) => t.trip_id) : []);
   const rest = state.trips.filter((t) => !demoIds.has(t.trip_id));
   box.innerHTML = (showDemo ? `
@@ -225,10 +237,13 @@ function renderTrip() {
     <div class="detail-inner">
       <div class="trip-head">
         <div class="grow">
-          <div class="row"><span class="tag ${upcoming ? 'teal' : ''}">${upcoming ? 'Upcoming' : 'Past'}</span><span class="muted small">Trip #${t.trip_id}</span></div>
+          <div class="row"><span class="tag ${upcoming ? 'teal' : ''}">${upcoming ? 'Upcoming' : 'Past'}</span>
+            <span class="tag vis-tag ${t.visibility === 'private' ? 'coral' : ''}">${t.visibility === 'private' ? '🔒 Private' : '🌍 Public'}</span>
+            ${!t.can_edit && t.visibility === 'private' ? '<span class="tag teal">Shared with you</span>' : ''}
+            <span class="muted small">Trip #${t.trip_id}</span></div>
           <h1 style="margin-top:6px">${esc(t.trip_name)}</h1>
           <div class="meta">${ICON.calendar.replace('<svg', '<svg width="14" height="14" style="vertical-align:-2px"')} ${fmtDate(t.start_date, { weekday: true })} – ${fmtDate(t.end_date, { weekday: true })} · ${plural(t.nights, 'night')}
-            · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a> <span class="muted">(${esc(t.email)})</span></div>
+            · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a>${t.username ? ` <span class="muted">@${esc(t.username)}</span>` : ''}${t.email ? ` <span class="muted">(${esc(t.email)})</span>` : ''}</div>
         </div>
         <div class="row">
           <button class="btn" id="print-trip" title="Print or save this plan as PDF">${ICON.print} Print</button>
@@ -252,6 +267,7 @@ function renderTrip() {
           <button class="btn" id="add-stop">${ICON.plus} Add a stop</button>
         </div>
         <div style="display:grid;gap:18px;align-content:start">
+          ${t.can_edit ? shareCard(t) : ''}
           <div class="trip-map"><div class="map" id="trip-map"></div></div>
           <div class="card">
             <div class="card-h"><h3 class="grow">Cost estimate</h3><span class="muted small">CAD</span></div>
@@ -263,6 +279,8 @@ function renderTrip() {
       </div>
     </div>`;
 
+  detail.classList.toggle('readonly', !t.can_edit);
+  if (t.can_edit) wireShare(detail, t);
   detail.querySelector('#edit-trip').addEventListener('click', () => editTripForm(t, { onSaved: () => { openTrip(t.trip_id); loadList(); } }));
   detail.querySelector('#print-trip').addEventListener('click', () => window.print());
   detail.querySelector('#del-trip').addEventListener('click', () => cancelTrip(t));
@@ -284,6 +302,52 @@ function renderTrip() {
     h.addEventListener('mouseleave', () => focusDay(null, false));
   });
   drawTripMap(t);
+}
+
+// Privacy: public or private, plus the travellers it is shared with (by username).
+function shareCard(t) {
+  return `<div class="card">
+    <div class="card-h"><h3 class="grow">Who can see this trip</h3></div>
+    <div class="card-b share-box">
+      <div class="chips" id="vis-chips">
+        <span class="chip ${t.visibility === 'private' ? 'on hotel' : ''}" data-vis="private">🔒 Private</span>
+        <span class="chip ${t.visibility === 'public' ? 'on hotel' : ''}" data-vis="public">🌍 Public</span>
+      </div>
+      <p class="muted small" style="margin:0">${t.visibility === 'private'
+        ? 'Only you, the people below and admins can see it.'
+        : 'Anyone can see it. Only you (and admins) can change it.'}</p>
+      <form class="row" id="share-form" novalidate>
+        <input class="input grow" id="share-user" placeholder="Share with a username, e.g. alex_r" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="btn sm teal" type="submit">Share</button>
+      </form>
+      <div class="share-list">${(t.shares || []).map((u) => `<span class="share-chip">@${esc(u.username)}
+        <button type="button" data-unshare="${u.user_id}" title="Stop sharing with @${esc(u.username)}">×</button></span>`).join('')
+        || '<span class="muted small">Not shared with anyone yet.</span>'}</div>
+    </div></div>`;
+}
+
+function wireShare(detail, t) {
+  const done = (trip, msg) => { toast(msg); openTrip(trip.trip_id); loadList(); };
+  detail.querySelectorAll('[data-vis]').forEach((c) => c.addEventListener('click', async () => {
+    if (c.dataset.vis === t.visibility) return;
+    try { done(await put(`/api/trips/${t.trip_id}/visibility`, { visibility: c.dataset.vis }), c.dataset.vis === 'private' ? 'Trip is now private.' : 'Trip is now public.'); } catch (e) { toast(e.message, 'err'); }
+  }));
+  const inp = detail.querySelector('#share-user');
+  typeahead(inp, {
+    fetcher: async (q) => (await get(`/api/users?q=${encodeURIComponent(q)}&limit=8`)).filter((u) => u.username && u.user_id !== t.user_id),
+    render: (u) => `<div class="grow"><b>@${esc(u.username)}</b> <span class="sub">${esc(u.name)}</span></div>`,
+    onSelect: (u) => { inp.value = u.username; detail.querySelector('#share-form').requestSubmit(); },
+    emptyText: 'No traveller with that username.',
+  });
+  detail.querySelector('#share-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = detail.querySelector('#share-user').value.trim();
+    if (!username) return;
+    try { done(await post(`/api/trips/${t.trip_id}/shares`, { username }), `Shared with @${username.replace(/^@/, '').toLowerCase()}.`); } catch (err) { toast(err.message, 'err'); }
+  });
+  detail.querySelectorAll('[data-unshare]').forEach((b) => b.addEventListener('click', async () => {
+    try { done(await del(`/api/trips/${t.trip_id}/shares/${b.dataset.unshare}`), 'Stopped sharing.'); } catch (e) { toast(e.message, 'err'); }
+  }));
 }
 
 function costTable(rows) {

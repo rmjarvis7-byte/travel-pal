@@ -7,6 +7,7 @@ const { query, transaction } = require('../db');
 const { wrap, send, HttpError } = require('../lib/http');
 const { ATTRACTION_SELECT } = require('../lib/sql');
 const v = require('../lib/validate');
+const { visibleTrips } = require('../lib/auth');
 const { lookupNearby } = require('../lib/photos');
 
 const TYPES = ['hotel', 'restaurant', 'activity'];
@@ -122,14 +123,15 @@ router.get('/:id', wrap(async (req, res) => {
   const id = v.int(req.params.id, 'Attraction id');
   const [a] = await query(res.locals.sql, `${ATTRACTION_SELECT} WHERE a.attraction_id = ?`, [id]);
   if (!a) throw new HttpError(404, 'Place not found.');
+  const vis = visibleTrips(req); // private trips stay private
   const trips = await query(res.locals.sql, `
     SELECT t.trip_id, t.trip_name, u.name AS traveller, ta.start, ta.end, ta.no_people
     FROM trip_attraction ta
     JOIN trip t     ON t.trip_id = ta.trip_id
     JOIN app_user u ON u.user_id = t.user_id
-    WHERE ta.attraction_id = ?
+    WHERE ta.attraction_id = ? AND ${vis.sql}
     ORDER BY ta.start DESC
-    LIMIT 8`, [id]);
+    LIMIT 8`, [id, ...vis.params]);
   const [{ n }] = await query(res.locals.sql,
     'SELECT COUNT(*) AS n FROM trip_attraction WHERE attraction_id = ?', [id]);
   const photos = await query(res.locals.sql, `

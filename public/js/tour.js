@@ -13,6 +13,9 @@ function markDone() { try { localStorage.setItem(KEY, '1'); } catch { /* storage
 export function startTour(force = false) {
   if (!force && (done() || startTour.shown)) return;
   startTour.shown = true;
+  // Skip steps whose target is hidden (the SQL button is admin-only).
+  const steps = STEPS.filter((s) => document.querySelector(s.sel)?.getClientRects().length);
+  if (!steps.length) return;
   document.querySelector('.tour')?.remove();
   const wrap = document.createElement('div');
   wrap.className = 'tour';
@@ -23,20 +26,20 @@ export function startTour(force = false) {
   let i = 0;
   const close = () => { markDone(); wrap.remove(); window.removeEventListener('resize', place); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' || e.key === 'Enter') next(); };
-  const next = () => { if (i < STEPS.length - 1) { i++; place(); } else close(); };
+  const next = () => { if (i < steps.length - 1) { i++; place(); } else close(); };
   function place() {
-    const s = STEPS[i];
+    const s = steps[i];
     const el = document.querySelector(s.sel);
     if (!el) { close(); return; }
     const r = el.getBoundingClientRect();
     const pad = s.sel === '#map' ? -24 : 6;
     Object.assign(spot.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
     card.innerHTML = `
-      <div class="tour-step">Step ${i + 1} of ${STEPS.length}</div>
+      <div class="tour-step">Step ${i + 1} of ${steps.length}</div>
       <h3>${s.title}</h3><p>${s.body}</p>
       <div class="tour-actions"><button class="btn sm ghost" data-a="skip">Skip tour</button><span class="spacer"></span>
-      <div class="tour-dots">${STEPS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
-      <button class="btn primary sm" data-a="next">${i === STEPS.length - 1 ? 'Start exploring' : 'Next'}</button></div>`;
+      <div class="tour-dots">${steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <button class="btn primary sm" data-a="next">${i === steps.length - 1 ? 'Start exploring' : 'Next'}</button></div>`;
     card.querySelector('[data-a=skip]').onclick = close;
     card.querySelector('[data-a=next]').onclick = next;
     card.querySelector('[data-a=next]').focus();

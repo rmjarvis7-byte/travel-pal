@@ -5,6 +5,7 @@ const express = require('express');
 const { pool } = require('./db');
 const { errorMiddleware } = require('./lib/http');
 const { cachePhoto } = require('./lib/photos');
+const { loadUser, adminOnly } = require('./lib/auth');
 
 const app = express();
 app.use(express.json({ limit: '100kb' }));
@@ -43,6 +44,12 @@ app.get('/photos/:file', async (req, res) => {
     res.status(502).end();
   }
 });
+app.use('/api', loadUser);
+app.use('/api/auth', require('./routes/auth'));
+// Places, cities, pins and OpenStreetMap imports are admin tools: anyone can
+// look, only an admin can change them.
+const ADMIN_PATHS = /^\/(attractions|destinations|osm)(\/|$)/;
+app.use('/api', (req, res, next) => (req.method !== 'GET' && ADMIN_PATHS.test(req.path) ? adminOnly(req, res, next) : next()));
 app.use('/api/destinations', require('./routes/destinations'));
 app.use('/api/attractions', require('./routes/attractions'));
 app.use('/api/trips', require('./routes/trips'));
@@ -54,7 +61,7 @@ app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'No such 
 app.use(errorMiddleware);
 
 const PORT = Number(process.env.PORT || 3000);
-const { ensurePhotoSchema } = require('./lib/schema');
+const { ensurePhotoSchema, ensureAuthSchema } = require('./lib/schema');
 app.listen(PORT, async () => {
   console.log(`Travel Pal running at http://localhost:${PORT}`);
   try {
@@ -63,7 +70,10 @@ app.listen(PORT, async () => {
     const [cols] = await pool.query(
       "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'attraction' AND column_name = 'latitude'");
     if (!cols[0].n) console.warn('WARNING: attraction.latitude is missing. Run sql/a4_upgrade.sql (see README).');
-    else await ensurePhotoSchema(pool, { log: console.log });
+    else {
+      await ensurePhotoSchema(pool, { log: console.log });
+      await ensureAuthSchema(pool, { log: console.log });
+    }
   } catch (e) {
     console.error('Could not connect to MySQL:', e.message);
     console.error('Check that MySQL is running and that .env has the right DB_USER / DB_PASSWORD.');

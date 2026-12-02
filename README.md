@@ -61,6 +61,27 @@ showcase, hand-placed), plus Toronto, New York, Paris, London UK, Rome, Barcelon
 Tokyo, where every place sits in one of the city's real neighbourhoods and the map shows their
 names. In the other 81 cities pins are approximate (scattered near the centre) and marked as such.
 
+## Accounts and permissions
+
+Press **Log in** (top right) to log in or create an account. The server checks every rule; the page only hides buttons that would be refused.
+
+| | Guest | User | Admin |
+|---|---|---|---|
+| Browse cities, places, public trips, insights | ✓ | ✓ | ✓ |
+| Plan, edit and cancel **their own** trips | | ✓ | ✓ (any trip) |
+| Make a trip private or public, share it by username | | own trips | ✓ |
+| See private trips | | own + shared with them | all |
+| Search travellers by username | ✓ | ✓ | ✓ (also email and id) |
+| See emails | | their own | all |
+| Add, edit, move or delete places and cities, import real places, change hotel prices | | | ✓ |
+| SQL console | | | ✓ |
+
+- The admin account is **`group1_3309`** (password shared with the group, not stored in this repo: the database keeps only a scrypt hash).
+- Passwords are scrypt hashes with a per-user salt. A login sets an HttpOnly cookie; the database keeps only the SHA-256 of the session token (`user_session`).
+- New tables and columns are added automatically when the server starts (`lib/schema.js`, `ensureAuthSchema`): `app_user.username / password_hash / role`, `trip.visibility` (existing trips stay public, new trips default to private), `trip_share (trip_id, user_id)` and `user_session`.
+- The 2,000 sample travellers have no username or password, so they cannot log in. Their trips are public and read only to everyone but the admin.
+- `npm test` creates a temporary admin directly in MySQL (using `.env`), runs every check, then deletes it.
+
 ## Features (and the SQL behind them)
 
 | # | Feature | Type | SQL highlights |

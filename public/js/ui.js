@@ -1,6 +1,11 @@
 // Small UI toolkit: API calls, SQL console, toasts, modals, forms, typeahead,
 // formatting and icons. No framework: plain DOM so every line is explainable.
 
+// ---- Who is signed in (filled by account.js) ------------------------------
+export const session = { user: null };
+export const isAdmin = () => session.user?.role === 'admin';
+export const loggedIn = () => !!session.user;
+
 // ---- API ------------------------------------------------------------------
 export async function api(method, url, body) {
   const opts = { method, headers: {} };
@@ -18,6 +23,7 @@ export async function api(method, url, body) {
   }
   if (json.sql) sqlConsole.add(method, url, json.sql, json.ok ? null : json.error);
   if (!json.ok) {
+    if (json.code === 'LOGIN_REQUIRED') window.dispatchEvent(new CustomEvent('tp:login-required'));
     const err = new Error(json.error || 'Request failed');
     Object.assign(err, json, { status: res.status });
     throw err;
@@ -101,7 +107,7 @@ export const sqlConsole = {
 export function toast(message, kind = 'ok', { sql = true } = {}) {
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
-  el.innerHTML = `<div>${kind === 'ok' ? '✓' : '!'}</div><div>${esc(message)}${sql ? '<span class="t-sql">Show the SQL</span>' : ''}</div>`;
+  el.innerHTML = `<div>${kind === 'ok' ? '✓' : '!'}</div><div>${esc(message)}${sql && isAdmin() ? '<span class="t-sql">Show the SQL</span>' : ''}</div>`;
   el.querySelector('.t-sql')?.addEventListener('click', () => sqlConsole.open());
   document.getElementById('toasts').appendChild(el);
   setTimeout(() => el.remove(), kind === 'ok' ? 4200 : 7000);

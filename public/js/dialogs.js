@@ -2,8 +2,9 @@
 // new trip, reschedule trip, traveller, city.
 import {
   get, post, put, modal, field, formData, typeahead, esc, toast, ICON, TYPE_LABEL,
-  placeIcon, fmtRange, fmtDate, toLocalInput, addDays, today, stars, plural,
+  placeIcon, fmtRange, fmtDate, toLocalInput, addDays, today, stars, plural, isAdmin, loggedIn, session,
 } from './ui.js';
+import { openLogin } from './account.js';
 
 const RATING_OPTS = (sel) => ['5', '4', '3', '2', '1']
   .map((r) => `<option value="${r}" ${String(sel) === r ? 'selected' : ''}>${'★'.repeat(r)} ${r}</option>`).join('');
@@ -139,11 +140,15 @@ export function bookingForm({ trip, place, booking, day = null, onSaved }) {
   });
 }
 
+// Non-admins can only book onto their own trips, so only list those.
+const mineQs = () => (isAdmin() ? '' : `&user_id=${session.user.user_id}`);
+
 /** From the map: choose one of the trips that stops in this city, then book. */
 export async function addToTrip(place, { onSaved } = {}) {
+  if (!loggedIn()) { openLogin('Log in or create an account to add places to your trips.'); return; }
   // The showcase traveller's trips come first so the demo flow is one click away.
   const demoFirst = (items) => [...items].sort((a, b) => (b.user_id === 2001) - (a.user_id === 2001));
-  const trips = demoFirst(await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming`));
+  const trips = demoFirst(await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming${mineQs()}`));
   let q = '';
   const list = (items) => items.length
     ? items.map((t) => `<div class="trip-item" data-id="${t.trip_id}" style="border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
@@ -165,7 +170,7 @@ export async function addToTrip(place, { onSaved } = {}) {
   const box = m.root.querySelector('[data-list]');
   m.root.querySelector('[data-q]').addEventListener('input', async (e) => {
     q = e.target.value.trim();
-    const res = await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+    const res = await get(`/api/trips?destination_id=${place.destination_id}&when=upcoming${mineQs()}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
     box.innerHTML = list(demoFirst(res));
   });
   box.addEventListener('click', async (e) => {
@@ -197,6 +202,8 @@ function stopRow(i, s = {}) {
 
 /** Plan a new trip: traveller, name, dates and one or more stops. */
 export function newTripForm({ destination, user, onSaved } = {}) {
+  if (!loggedIn()) { openLogin('Log in or create an account to plan a trip.'); return null; }
+  const admin = isAdmin();
   const start = addDays(today(), 30);
   const end = addDays(start, 3);
   let n = 0;
@@ -207,9 +214,10 @@ export function newTripForm({ destination, user, onSaved } = {}) {
     icon: `<div class="ico bg-activity" style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--teal)">${ICON.trip}</div>`,
     wide: true,
     body: `
-      ${field('Traveller', `<div><input class="input" data-user placeholder="Search by name or email" value="${esc(user ? `${user.name} (${user.email})` : '')}" autocomplete="off">
-        <input type="hidden" name="user_id" required value="${user?.user_id || ''}"></div>`, { req: true, hint: 'Not listed? Add them on the Travellers page first.' })}
+      ${admin ? field('Traveller', `<div><input class="input" data-user placeholder="Search by name, username or email" value="${esc(user ? `${user.name} (${user.email || '@' + user.username})` : '')}" autocomplete="off">
+        <input type="hidden" name="user_id" required value="${user?.user_id || ''}"></div>`, { req: true, hint: 'Admin: you can plan a trip for any traveller.' }) : ''}
       ${field('Trip name', `<input class="input" name="trip_name" required maxlength="100" placeholder="e.g. Reading Week in ${esc(destination?.city || 'Lisbon')}">`, { req: true })}
+      ${field('Who can see it', `<select class="input" name="visibility"><option value="private" selected>🔒 Private: only me and people I share it with</option><option value="public">🌍 Public: anyone</option></select>`)}
       <div class="grid2">
         ${field('Start date', `<input class="input" type="date" name="start_date" required value="${start}">`, { req: true })}
         ${field('End date', `<input class="input" type="date" name="end_date" required data-after="start_date" data-allow-equal="1" data-after-msg="Must be on or after the start date." value="${end}">`, { req: true })}
@@ -247,12 +255,12 @@ export function newTripForm({ destination, user, onSaved } = {}) {
         add({ arrival_date: lastDep ? lastDep.replace('T', ' ').slice(0, 10) + ' 14:00' : '', departure_date: endDate ? `${endDate} 11:00` : '' });
       });
       const uin = h.form.querySelector('[data-user]');
-      typeahead(uin, {
+      if (uin) typeahead(uin, {
         fetcher: (q) => get(`/api/users?q=${encodeURIComponent(q)}&limit=12`),
-        render: (u) => `<div><b>${esc(u.name)}</b> <span class="sub">${esc(u.email)} · ${plural(u.trips, 'trip')}</span></div>`,
+        render: (u) => `<div><b>${esc(u.name)}</b> <span class="sub">${u.username ? `@${esc(u.username)} · ` : ''}${esc(u.email || '')} · ${plural(u.trips, 'trip')}</span></div>`,
         onSelect: (u) => { uin.value = `${u.name} (${u.email})`; h.form.user_id.value = u.user_id; },
       });
-      uin.addEventListener('input', () => { h.form.user_id.value = ''; });
+      uin?.addEventListener('input', () => { h.form.user_id.value = ''; });
     },
     async onSubmit(form, h) {
       const d = formData(form);
@@ -266,7 +274,7 @@ export function newTripForm({ destination, user, onSaved } = {}) {
           throw new Error(`Stop ${i + 1} must fall within the trip dates (${d.start_date} to ${d.end_date}).`);
         }
       }
-      const trip = await post('/api/trips', { user_id: d.user_id, trip_name: d.trip_name, start_date: d.start_date, end_date: d.end_date, stops });
+      const trip = await post('/api/trips', { user_id: d.user_id, visibility: d.visibility, trip_name: d.trip_name, start_date: d.start_date, end_date: d.end_date, stops });
       h.close();
       toast(`Created ${trip.trip_name} with ${plural(trip.stops.length, 'stop')}.`);
       onSaved?.(trip);

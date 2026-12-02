@@ -5,12 +5,45 @@ const { query, transaction } = require('../db');
 const { wrap, send, HttpError } = require('../lib/http');
 const { ATTRACTION_SELECT } = require('../lib/sql');
 const v = require('../lib/validate');
+const { isAdmin, requireLogin, visibleTrips } = require('../lib/auth');
+
+// Who may do what with one trip (checked before every /:id route):
+//   view: public trips, your own, trips shared with you; admins see all
+//   edit: the owner or an admin
+// A private trip someone may not see answers 404, as if it did not exist.
+router.use('/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) return next();
+    const [t] = await query(null, 'SELECT user_id, visibility FROM trip WHERE trip_id = ?', [id]);
+    if (!t) return next(); // the route itself answers 404
+    const owner = !!req.user && req.user.user_id === t.user_id;
+    const shared = !!req.user && !owner
+      && (await query(null, 'SELECT 1 FROM trip_share WHERE trip_id = ? AND user_id = ?', [id, req.user.user_id])).length > 0;
+    const canEdit = isAdmin(req) || owner;
+    if (!canEdit && !shared && t.visibility !== 'public') throw new HttpError(404, 'Trip not found.');
+    if (req.method !== 'GET' && !canEdit) {
+      requireLogin(req);
+      throw new HttpError(403, "Only the trip's owner can change it.");
+    }
+    req.trip = { ...t, owner, shared, canEdit };
+    next();
+  } catch (e) { next(e); }
+});
 
 // GET /api/trips?q=&user_id=&when=upcoming|past|all&destination_id=
 router.get('/', wrap(async (req, res) => {
   const where = [];
   const params = [];
   const f = req.query;
+  const vis = visibleTrips(req);
+  where.push(vis.sql);
+  params.push(...vis.params);
+  if (f.mine === '1') {
+    const me = requireLogin(req);
+    where.push('(t.user_id = ? OR EXISTS (SELECT 1 FROM trip_share s2 WHERE s2.trip_id = t.trip_id AND s2.user_id = ?))');
+    params.push(me.user_id, me.user_id);
+  }
   if (f.user_id) { where.push('t.user_id = ?'); params.push(v.int(f.user_id, 'Traveller')); }
   if (f.q) {
     where.push('(t.trip_name LIKE ? OR u.name LIKE ? OR EXISTS (SELECT 1 FROM trip_destination td2 JOIN destination d2 ON d2.destination_id = td2.destination_id WHERE td2.trip_id = t.trip_id AND d2.city LIKE ?))');
@@ -24,7 +57,7 @@ router.get('/', wrap(async (req, res) => {
   if (f.when === 'upcoming') where.push('t.end_date >= CURDATE()');
   if (f.when === 'past') where.push('t.end_date < CURDATE()');
   const rows = await query(res.locals.sql, `
-    SELECT t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name AS traveller,
+    SELECT t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name AS traveller, u.username, t.visibility,
            DATEDIFF(t.end_date, t.start_date) AS nights,
            GROUP_CONCAT(DISTINCT d.city ORDER BY td.arrival_date SEPARATOR ' → ') AS route,
            COUNT(DISTINCT td.destination_id) AS stops,
@@ -34,15 +67,15 @@ router.get('/', wrap(async (req, res) => {
     LEFT JOIN trip_destination td ON td.trip_id = t.trip_id
     LEFT JOIN destination d ON d.destination_id = td.destination_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    GROUP BY t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name
+    GROUP BY t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name, u.username, t.visibility
     ORDER BY (t.end_date < CURDATE()), CASE WHEN t.end_date >= CURDATE() THEN t.start_date END ASC, t.start_date DESC
     LIMIT 100`, params);
   send(res, rows);
 }));
 
-async function loadTrip(log, id) {
+async function loadTrip(log, id, req) {
   const [trip] = await query(log, `
-    SELECT t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name AS traveller, u.email,
+    SELECT t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name AS traveller, u.username, u.email, t.visibility,
            DATEDIFF(t.end_date, t.start_date) AS nights
     FROM trip t JOIN app_user u ON u.user_id = t.user_id
     WHERE t.trip_id = ?`, [id]);
@@ -59,12 +92,22 @@ async function loadTrip(log, id) {
     JOIN trip_attraction ta ON ta.attraction_id = a.attraction_id
     WHERE ta.trip_id = ?
     ORDER BY ta.start`, [id]);
+  // What this viewer may do; the owner's email and the share list only for owner/admin.
+  const owner = !!req?.user && req.user.user_id === trip.user_id;
+  trip.can_edit = owner || isAdmin(req);
+  trip.is_owner = owner;
+  if (trip.can_edit) {
+    trip.shares = await query(log, `SELECT u.user_id, u.username, u.name FROM trip_share s
+      JOIN app_user u ON u.user_id = s.user_id WHERE s.trip_id = ? ORDER BY u.username`, [id]);
+  } else {
+    delete trip.email;
+  }
   return trip;
 }
 
 // GET /api/trips/:id -> trip, its stops (in order) and every booking
 router.get('/:id', wrap(async (req, res) => {
-  send(res, await loadTrip(res.locals.sql, v.int(req.params.id, 'Trip id')));
+  send(res, await loadTrip(res.locals.sql, v.int(req.params.id, 'Trip id'), req));
 }));
 
 // GET /api/trips/:id/cost -> estimated cost per city and type, with subtotals
@@ -115,7 +158,10 @@ function readStops(stops, start, end) {
 // One trip row + one trip_destination row per stop, all or nothing.
 router.post('/', wrap(async (req, res) => {
   const b = req.body || {};
-  const userId = v.int(b.user_id, 'Traveller');
+  const me = requireLogin(req);
+  // Your own trip; an admin may plan one for any traveller.
+  const userId = isAdmin(req) && b.user_id ? v.int(b.user_id, 'Traveller') : me.user_id;
+  const visibility = v.oneOf(b.visibility || 'private', 'Visibility', ['public', 'private']);
   const name = v.str(b.trip_name, 'Trip name');
   const start = v.date(b.start_date, 'Start date');
   const end = v.date(b.end_date, 'End date');
@@ -123,15 +169,15 @@ router.post('/', wrap(async (req, res) => {
   const stops = readStops(b.stops, start, end);
 
   const id = await transaction(res.locals.sql, async (tx) => {
-    const r = await tx('INSERT INTO trip (trip_name, start_date, end_date, user_id) VALUES (?, ?, ?, ?)',
-      [name, start, end, userId]);
+    const r = await tx('INSERT INTO trip (trip_name, start_date, end_date, user_id, visibility) VALUES (?, ?, ?, ?, ?)',
+      [name, start, end, userId, visibility]);
     for (const s of stops) {
       await tx(`INSERT INTO trip_destination (arrival_date, departure_date, trip_id, destination_id)
                 VALUES (?, ?, ?, ?)`, [s.arrival, s.departure, r.insertId, s.destination_id]);
     }
     return r.insertId;
   });
-  send(res, await loadTrip(res.locals.sql, id), 201);
+  send(res, await loadTrip(res.locals.sql, id, req), 201);
 }));
 
 // PUT /api/trips/:id {trip_name, start_date, end_date, shift}
@@ -171,7 +217,7 @@ router.put('/:id', wrap(async (req, res) => {
     await tx('UPDATE trip SET trip_name = ?, start_date = ?, end_date = ? WHERE trip_id = ?', [name, start, end, id]);
     return { shifted_days: days, stops_moved: stops.affectedRows, bookings_moved: bookings.affectedRows };
   });
-  send(res, { ...(await loadTrip(res.locals.sql, id)), ...summary });
+  send(res, { ...(await loadTrip(res.locals.sql, id, req)), ...summary });
 }));
 
 // DELETE /api/trips/:id -> ON DELETE CASCADE removes its stops and bookings.
@@ -189,6 +235,39 @@ router.delete('/:id', wrap(async (req, res) => {
     return { ...t, rows_left_after_cascade: left };
   });
   send(res, { trip_id: id, ...result });
+}));
+
+// ---- Privacy and sharing ---------------------------------------------------
+
+// PUT /api/trips/:id/visibility {visibility: 'public' | 'private'}
+router.put('/:id/visibility', wrap(async (req, res) => {
+  const id = v.int(req.params.id, 'Trip id');
+  const visibility = v.oneOf(req.body?.visibility, 'Visibility', ['public', 'private']);
+  const r = await query(res.locals.sql, 'UPDATE trip SET visibility = ? WHERE trip_id = ?', [visibility, id]);
+  if (!r.affectedRows) throw new HttpError(404, 'Trip not found.');
+  send(res, await loadTrip(res.locals.sql, id, req));
+}));
+
+// POST /api/trips/:id/shares {username} -> that traveller can see the trip
+router.post('/:id/shares', wrap(async (req, res) => {
+  const id = v.int(req.params.id, 'Trip id');
+  if (!req.trip) throw new HttpError(404, 'Trip not found.');
+  const name = String(req.body?.username || '').trim().replace(/^@/, '').toLowerCase();
+  if (!name) v.bad('Type a username to share with.');
+  const [u] = await query(res.locals.sql, 'SELECT user_id, username FROM app_user WHERE username = ?', [name]);
+  if (!u) throw new HttpError(404, `No traveller has the username @${name}.`);
+  if (u.user_id === req.trip.user_id) v.bad('That is the trip owner.');
+  await query(res.locals.sql, 'INSERT IGNORE INTO trip_share (trip_id, user_id) VALUES (?, ?)', [id, u.user_id]);
+  send(res, await loadTrip(res.locals.sql, id, req), 201);
+}));
+
+// DELETE /api/trips/:id/shares/:userId
+router.delete('/:id/shares/:userId', wrap(async (req, res) => {
+  const id = v.int(req.params.id, 'Trip id');
+  const uid = v.int(req.params.userId, 'Traveller');
+  const r = await query(res.locals.sql, 'DELETE FROM trip_share WHERE trip_id = ? AND user_id = ?', [id, uid]);
+  if (!r.affectedRows) throw new HttpError(404, 'That traveller was not on the share list.');
+  send(res, await loadTrip(res.locals.sql, id, req));
 }));
 
 // ---- Stops --------------------------------------------------------------
@@ -209,7 +288,7 @@ router.post('/:id/stops', wrap(async (req, res) => {
     if (e.errno === 1062) throw new HttpError(409, 'That city is already a stop on this trip.');
     throw e;
   }
-  send(res, await loadTrip(res.locals.sql, id), 201);
+  send(res, await loadTrip(res.locals.sql, id, req), 201);
 }));
 
 // DELETE /api/trips/:id/stops/:destId -> also cancels that city's bookings.
@@ -224,7 +303,7 @@ router.delete('/:id/stops/:destId', wrap(async (req, res) => {
     if (!r.affectedRows) throw new HttpError(404, 'That stop is not on this trip.');
     return { bookings_cancelled: cancelled.affectedRows };
   });
-  send(res, { ...(await loadTrip(res.locals.sql, id)), ...out });
+  send(res, { ...(await loadTrip(res.locals.sql, id, req)), ...out });
 }));
 
 // ---- Bookings -------------------------------------------------------------
@@ -265,7 +344,7 @@ router.post('/:id/bookings', wrap(async (req, res) => {
   const bk = readBooking(req.body);
   await query(res.locals.sql, `INSERT INTO trip_attraction (\`start\`, \`end\`, no_people, attraction_id, trip_id)
                                VALUES (?, ?, ?, ?, ?)`, [bk.start, bk.end, bk.people, attractionId, id]);
-  send(res, await loadTrip(res.locals.sql, id), 201);
+  send(res, await loadTrip(res.locals.sql, id, req), 201);
 }));
 
 // PUT /api/trips/:id/bookings/:aid {start, end, no_people}
@@ -276,7 +355,7 @@ router.put('/:id/bookings/:aid', wrap(async (req, res) => {
   const r = await query(res.locals.sql, `UPDATE trip_attraction SET \`start\` = ?, \`end\` = ?, no_people = ?
                                          WHERE trip_id = ? AND attraction_id = ?`, [bk.start, bk.end, bk.people, id, aid]);
   if (!r.affectedRows) throw new HttpError(404, 'Booking not found.');
-  send(res, await loadTrip(res.locals.sql, id));
+  send(res, await loadTrip(res.locals.sql, id, req));
 }));
 
 // DELETE /api/trips/:id/bookings/:aid
@@ -285,7 +364,7 @@ router.delete('/:id/bookings/:aid', wrap(async (req, res) => {
   const aid = v.int(req.params.aid, 'Place');
   const r = await query(res.locals.sql, 'DELETE FROM trip_attraction WHERE trip_id = ? AND attraction_id = ?', [id, aid]);
   if (!r.affectedRows) throw new HttpError(404, 'Booking not found.');
-  send(res, await loadTrip(res.locals.sql, id));
+  send(res, await loadTrip(res.locals.sql, id, req));
 }));
 
 module.exports = router;
