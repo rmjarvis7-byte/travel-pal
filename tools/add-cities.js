@@ -3,7 +3,7 @@
  * npm run add-cities [-- --no-enrich]
  *
  * Adds the extra cities below (upstate New York, New England, Quebec, British Columbia, Ontario
- * 25 more US cities, 25 in Latin America, 15 in Africa and 6 in New Zealand) to the
+ * 25 more US cities, 25 in Latin America, 15 in Africa, 6 in New Zealand, 30 more in Asia and 5 more in Australia) to the
  * destination table (skipping any that already exist), then runs
  * `npm run enrich -- --city <name>` for each new one so it fills with real
  * hotels, restaurants and sights from OpenStreetMap. Safe to run again.
@@ -104,6 +104,42 @@ const CITIES = [
   ['Rotorua', 'New Zealand', -38.136800, 176.249700],
   ['Dunedin', 'New Zealand', -45.878800, 170.502800],
   ['Napier', 'New Zealand', -39.492800, 176.912000],
+  // 30 more in Asia, 5 more in Australia (2026-12-02)
+  ['Sapporo', 'Japan', 43.061800, 141.354500],
+  ['Hiroshima', 'Japan', 34.385300, 132.455300],
+  ['Fukuoka', 'Japan', 33.590400, 130.401700],
+  ['Nara', 'Japan', 34.685100, 135.804800],
+  ['Busan', 'South Korea', 35.179600, 129.075600],
+  ['Jeju City', 'South Korea', 33.499600, 126.531200],
+  ['Taipei', 'Taiwan', 25.033000, 121.565400],
+  ['Chengdu', 'China', 30.572800, 104.066800],
+  ["Xi'an", 'China', 34.341600, 108.939800],
+  ['Guilin', 'China', 25.273600, 110.290000],
+  ['Hangzhou', 'China', 30.274100, 120.155100],
+  ['Ho Chi Minh City', 'Vietnam', 10.823100, 106.629700],
+  ['Da Nang', 'Vietnam', 16.054400, 108.202200],
+  ['Hoi An', 'Vietnam', 15.880100, 108.338000],
+  ['Chiang Mai', 'Thailand', 18.788300, 98.985300],
+  ['Krabi', 'Thailand', 8.086300, 98.906300],
+  ['Siem Reap', 'Cambodia', 13.367100, 103.844800],
+  ['Phnom Penh', 'Cambodia', 11.556400, 104.928200],
+  ['Luang Prabang', 'Laos', 19.885600, 102.134700],
+  ['George Town', 'Malaysia', 5.414100, 100.328800], // Penang
+  ['Jakarta', 'Indonesia', -6.208800, 106.845600],
+  ['Yogyakarta', 'Indonesia', -7.795600, 110.369500],
+  ['Cebu City', 'Philippines', 10.315700, 123.885400],
+  ['Goa', 'India', 15.490900, 73.827800], // Panaji
+  ['Agra', 'India', 27.176700, 78.008100],
+  ['Varanasi', 'India', 25.317600, 82.973900],
+  ['Bengaluru', 'India', 12.971600, 77.594600],
+  ['Colombo', 'Sri Lanka', 6.927100, 79.861200],
+  ['Kathmandu', 'Nepal', 27.717200, 85.324000],
+  ['Male', 'Maldives', 4.175500, 73.509300],
+  ['Brisbane', 'Australia', -27.469800, 153.025100],
+  ['Perth', 'Australia', -31.950500, 115.860500],
+  ['Adelaide', 'Australia', -34.928500, 138.600700],
+  ['Cairns', 'Australia', -16.918600, 145.778100],
+  ['Hobart', 'Australia', -42.882100, 147.327200],
   ['Ottawa', 'Canada', 45.421500, -75.697200], // already in the original data; listed so it is never added twice
 ];
 
