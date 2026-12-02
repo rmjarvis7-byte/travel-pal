@@ -76,3 +76,9 @@ first time a place is opened.
 Decision: links read `#/explore/london-canada`, `#/explore/paris-france/montmartre-guided-tour-215` and
 `#/trips/western-homecoming-weekend-3001`. Places and trips keep their id at the end because names
 repeat; old number-only links still open and switch to the readable form.
+
+> can we add the bowling alley in simcoe ontario, and the indoor skydiving in oakville
+
+Decision: the OpenStreetMap import and the live layer now also pick up bowling alleys, arcades,
+escape rooms, water parks, trampoline parks, mini golf, ice rinks and skydiving, so places like these
+are found in every city, not only the two asked for.
