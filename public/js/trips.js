@@ -3,7 +3,7 @@
 import {
   get, del, esc, toast, ICON, TYPE_LABEL, TYPE_PLURAL, money, stars, placeIcon, subLabel, confirmBox, plural,
   fmtDate, fmtTime, fmtRange, nightsBetween, skeleton, addDays, emptyState, placeThumb, idFrom, tripSeg, citySlug, placeSeg,
-  post, put, loggedIn, typeahead,
+  post, put, loggedIn, typeahead, session,
 } from './ui.js';
 import { openLogin } from './account.js';
 import { createMap, pinIcon, stopIcon } from './map.js';
@@ -96,11 +96,12 @@ async function loadList() {
   renderList();
 }
 
+const isMine = (t) => !!session.user && session.user.user_id === t.user_id;
 const tripItem = (t, cls = '') => `
-    <div class="trip-item ${cls} ${state.trip?.trip_id === t.trip_id ? 'active' : ''}" data-id="${t.trip_id}">
-      <div class="row"><div class="t grow">${t.visibility === 'private' ? '🔒 ' : ''}${esc(t.trip_name)}</div><span class="muted small">#${t.trip_id}</span></div>
+    <div class="trip-item ${cls} ${isMine(t) ? 'mine' : ''} ${state.trip?.trip_id === t.trip_id ? 'active' : ''}" data-id="${t.trip_id}">
+      <div class="row"><div class="t grow">${t.visibility === 'private' ? '🔒 ' : ''}${esc(t.trip_name)}</div>${isMine(t) ? '<span class="tag teal">Yours</span>' : ''}<span class="muted small">#${t.trip_id}</span></div>
       <div class="r">${esc(t.route || 'No stops yet')}</div>
-      <div class="m">${esc(t.traveller)} · ${fmtRange(t.start_date, t.end_date)} · ${plural(t.bookings, 'booking')}</div>
+      <div class="m">${isMine(t) ? 'You' : esc(t.traveller)} · ${fmtRange(t.start_date, t.end_date)} · ${plural(t.bookings, 'booking')}</div>
     </div>`;
 
 // The showcase traveller's trips are pinned above the list so first-time
@@ -236,14 +237,15 @@ function renderTrip() {
         <div class="grow">
           <div class="row"><span class="tag ${upcoming ? 'teal' : ''}">${upcoming ? 'Upcoming' : 'Past'}</span>
             <span class="tag vis-tag ${t.visibility === 'private' ? 'coral' : ''}">${t.visibility === 'private' ? '🔒 Private' : '🌍 Public'}</span>
-            ${!t.can_edit && t.visibility === 'private' ? '<span class="tag teal">Shared with you</span>' : ''}
+            ${t.is_owner ? '<span class="tag owner-tag mine">★ Your trip</span>'
+              : `<span class="tag owner-tag">${!t.can_edit && t.visibility === 'private' ? 'Shared with you by' : 'By'} ${esc(t.traveller)}</span>`}
             <span class="muted small">Trip #${t.trip_id}</span></div>
           <h1 style="margin-top:6px">${esc(t.trip_name)}</h1>
           <div class="meta">${ICON.calendar.replace('<svg', '<svg width="14" height="14" style="vertical-align:-2px"')} ${fmtDate(t.start_date, { weekday: true })} – ${fmtDate(t.end_date, { weekday: true })} · ${plural(t.nights, 'night')}
             · <a href="#/trips?user=${t.user_id}">${esc(t.traveller)}</a>${t.email ? ` <span class="muted">(${esc(t.email)})</span>` : ''}</div>
         </div>
         <div class="row">
-          <button class="btn ${t.is_owner ? '' : 'teal'}" id="copy-trip" title="Make your own editable copy of this trip">${ICON.plus} ${t.is_owner ? 'Duplicate' : 'Copy trip'}</button>
+          ${t.is_owner ? '' : `<button class="btn teal" id="copy-trip" title="Make your own editable copy of this trip">${ICON.plus} Copy trip</button>`}
           <button class="btn" id="print-trip" title="Print or save this plan as PDF">${ICON.print} Print</button>
           <button class="btn" id="edit-trip">${ICON.calendar} Reschedule</button>
           <button class="btn danger" id="del-trip">${ICON.trash} Cancel trip</button>
@@ -281,7 +283,7 @@ function renderTrip() {
   if (t.can_edit) wireShare(detail, t);
   detail.querySelector('#edit-trip').addEventListener('click', () => editTripForm(t, { onSaved: () => { openTrip(t.trip_id); loadList(); } }));
   detail.querySelector('#print-trip').addEventListener('click', () => window.print());
-  detail.querySelector('#copy-trip').addEventListener('click', () => (!loggedIn()
+  detail.querySelector('#copy-trip')?.addEventListener('click', () => (!loggedIn()
     ? openLogin('Log in or create an account to copy this trip and make it your own.')
     : copyTripForm(t, { onSaved: (c) => { location.hash = `#/trips/${tripSeg(c)}`; loadList(); } })));
   detail.querySelector('#del-trip').addEventListener('click', () => cancelTrip(t));

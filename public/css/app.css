@@ -416,6 +416,11 @@ label.field > span .req { color: var(--coral); }
 .trip-item .t { font-weight: 600; color: var(--ink); }
 .trip-item .r { font-size: 12px; color: var(--teal-d); font-weight: 600; margin-top: 2px; }
 .trip-item .m { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.trip-item.mine { box-shadow: inset 3px 0 0 var(--coral); }
+.trip-item.mine.active { box-shadow: inset 3px 0 0 var(--teal); }
+.trip-item .tag { margin-right: 6px; }
+.owner-tag { background: #eef1f3; color: var(--ink-2); }
+.owner-tag.mine { background: var(--coral); color: #fff; }
 .detail { flex: 1; overflow-y: auto; min-width: 0; }
 .detail-inner { max-width: 1100px; margin: 0 auto; padding: 22px 26px 80px; }
 .trip-head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 18px; }
