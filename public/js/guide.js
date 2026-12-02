@@ -65,7 +65,7 @@ function userGuide() {
       <div><kbd>/</kbd> Search the current page</div>
       <div><kbd>1</kbd>–<kbd>5</kbd> Explore, Trips, Insights, Travellers, Guide</div>
       <div><kbd>Esc</kbd> Close a dialog</div>
-      <div><kbd>?</kbd> button in the header: replay the welcome tour</div>
+      <div><kbd>?</kbd> button in the header: a quick tour of the page you are on (Explore or Trips)</div>
     </div></div>
     <p class="muted small" style="margin-top:18px">Places and maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a>, credited in each place’s popup.</p>
   </div></div>`;
@@ -131,7 +131,7 @@ export function mountGuide(el) {
       <div><kbd>S</kbd> Show or hide the SQL console</div>
       <div><kbd>1</kbd>–<kbd>5</kbd> Explore, Trips, Insights, Travellers, Guide</div>
       <div><kbd>Esc</kbd> Close a dialog or the SQL console</div>
-      <div><kbd>?</kbd> button in the header: replay the welcome tour</div>
+      <div><kbd>?</kbd> button in the header: a quick tour of the page you are on (Explore or Trips)</div>
     </div></div>
   </div></div>`;
 }

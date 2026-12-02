@@ -74,7 +74,18 @@ function offlineHint(err) {
 // Who is signed in decides which buttons show, so find out before the first view.
 loadSession().finally(route);
 
-document.getElementById('tour-help').addEventListener('click', () => { if (!location.hash.startsWith('#/explore') && location.hash) location.hash = '#/explore'; setTimeout(() => startTour(true), 400); });
+// "?" replays the tour for the current page: Trips has its own, anything else goes to Explore's.
+document.getElementById('tour-help').addEventListener('click', () => {
+  if (location.hash.startsWith('#/trips')) {
+    // Open the first trip if none is open, so the tour can show a trip's plan too.
+    const first = !/^#\/trips\/\d/.test(location.hash) && document.querySelector('#trip-list .trip-item');
+    if (first) first.click();
+    setTimeout(() => startTour(true, 'trips'), first ? 700 : 100);
+    return;
+  }
+  if (!location.hash.startsWith('#/explore') && location.hash) location.hash = '#/explore';
+  setTimeout(() => startTour(true), 400);
+});
 if (!location.hash || location.hash.startsWith('#/explore')) setTimeout(() => startTour(), 900);
 
 // Keyboard shortcuts: / search the current view, S toggles the SQL drawer,
