@@ -2,7 +2,7 @@
 /*
  * npm run add-cities [-- --no-enrich]
  *
- * Adds the upstate New York / New England / Quebec cities below to the
+ * Adds the upstate New York, New England, Quebec and British Columbia cities below to the
  * destination table (skipping any that already exist), then runs
  * `npm run enrich -- --city <name>` for each new one so it fills with real
  * hotels, restaurants and sights from OpenStreetMap. Safe to run again.
@@ -21,6 +21,12 @@ const CITIES = [
   ['Burlington', 'United States', 44.475900, -73.212100], // Vermont
   ['Portland', 'United States', 43.659100, -70.256800], // Maine
   ['Trois-Rivières', 'Canada', 46.343200, -72.547700],
+  ['Kamloops', 'Canada', 50.674500, -120.327300],
+  ['Vernon', 'Canada', 50.267000, -119.272000],
+  ['Kelowna', 'Canada', 49.888000, -119.496000],
+  ['Squamish', 'Canada', 49.701600, -123.155800],
+  ['Chilliwack', 'Canada', 49.157900, -121.951500],
+  ['Penticton', 'Canada', 49.499100, -119.593700],
   ['Ottawa', 'Canada', 45.421500, -75.697200], // already in the original data; listed so it is never added twice
 ];
 
