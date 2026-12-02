@@ -80,5 +80,7 @@ repeat; old number-only links still open and switch to the readable form.
 > can we add the bowling alley in simcoe ontario, and the indoor skydiving in oakville
 
 Decision: the OpenStreetMap import and the live layer now also pick up bowling alleys, arcades,
-escape rooms, water parks, trampoline parks, mini golf, ice rinks and skydiving, so places like these
+escape rooms, water parks, trampoline parks, mini golf, ice rinks, indoor skydiving and climbing gyms, so places like these
 are found in every city, not only the two asked for.
+
+> can we also add aspire climbing gym milton ontario
