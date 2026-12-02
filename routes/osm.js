@@ -48,7 +48,7 @@ router.get('/places', wrap(async (req, res) => {
   if (!hit || Date.now() - hit.at > TTL) {
     let els;
     try {
-      els = await osm.overpass(osm.bboxQuery(r, LIMIT), { tries: 1, timeout: 30000 });
+      els = await osm.overpassFastest(osm.bboxQuery(r, LIMIT));
     } catch (e) {
       throw new HttpError(503, 'OpenStreetMap could not be reached right now (it needs internet, and the free server may be busy). Try again in a minute.');
     }

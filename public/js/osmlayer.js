@@ -61,7 +61,7 @@ export function createOsmLayer(map, { getCity, onImported }) {
     const b = map.getBounds();
     const qs = new URLSearchParams({ s: b.getSouth().toFixed(5), w: b.getWest().toFixed(5), n: b.getNorth().toFixed(5), e: b.getEast().toFixed(5) });
     const my = ++seq;
-    status('<span class="spinner" style="width:12px;height:12px"></span> Asking OpenStreetMap…');
+    status('<span class="spinner" style="width:12px;height:12px"></span> Asking OpenStreetMap… (the free servers can take up to a minute)');
     let data;
     try {
       data = await get(`/api/osm/places?${qs}`);
