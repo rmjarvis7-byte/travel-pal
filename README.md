@@ -71,7 +71,8 @@ Press **Log in** (top right) to log in or create an account. The server checks e
 | Plan, edit and cancel **their own** trips | | ✓ | ✓ (any trip) |
 | Make a trip private or public, share it by email | | own trips | ✓ |
 | See private trips | | own + shared with them | all |
-| Search travellers by email or name | ✓ | ✓ | ✓ (also id) |
+| See the traveller list (names, emails, trip counts) | | | ✓ |
+| Look someone up by their exact email to share a trip | | ✓ | ✓ |
 | Add, edit, move or delete places and cities, import real places, change hotel prices | | | ✓ |
 | SQL console | | | ✓ |
 
