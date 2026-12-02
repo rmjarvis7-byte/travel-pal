@@ -11,7 +11,8 @@
     "setup-db": "node tools/setup-db.js",
     "enrich": "node tools/enrich.js",
     "dump": "node tools/dump-db.js",
-    "clear-photos": "node tools/clear-photos.js"
+    "clear-photos": "node tools/clear-photos.js",
+    "add-cities": "node tools/add-cities.js"
   },
   "engines": {
     "node": ">=18"

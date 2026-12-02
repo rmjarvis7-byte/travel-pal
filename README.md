@@ -151,6 +151,13 @@ real-street cities), `--no-photos`, `--nearby-photos` (look up nearby photos now
 first view; slower), `--download-photos` (download every photo now, for an offline copy) and
 `--dry-run` (shows what it would do without writing anything).
 
+### More cities
+
+`npm run add-cities` adds Syracuse, Albany, Buffalo, Rochester, Lake Placid, Burlington (Vermont),
+Portland (Maine) and Trois-Rivières (Ottawa is already there), then fills each with real places from
+OpenStreetMap. Safe to run again; cities that already exist are skipped. Edit the list at the top of
+`tools/add-cities.js` to add others.
+
 ### Real places layer on the map
 
 In any city, the **Real places** button (top right of the map) shows every named hotel, restaurant,

@@ -220,7 +220,7 @@ async function enrichCity(db, d, stats) {
   if (DRY) return;
 
   // Every generated place now shows a real one: the city gets real neighbourhoods on the map.
-  if (d.map_detail !== 'placed' && !leftover) {
+  if (d.map_detail !== 'placed' && !leftover && places.length + fresh.length > 0) {
     await db.query("UPDATE destination SET map_detail = 'placed' WHERE destination_id = ?", [d.destination_id]);
     stats.upgraded++;
     log('  now a real-neighbourhoods city');
