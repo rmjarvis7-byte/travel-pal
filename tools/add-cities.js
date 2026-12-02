@@ -2,7 +2,8 @@
 /*
  * npm run add-cities [-- --no-enrich]
  *
- * Adds the upstate New York, New England, Quebec and British Columbia cities below to the
+ * Adds the extra cities below (upstate New York, New England, Quebec, British Columbia, Ontario
+ * and 25 more US cities) to the
  * destination table (skipping any that already exist), then runs
  * `npm run enrich -- --city <name>` for each new one so it fills with real
  * hotels, restaurants and sights from OpenStreetMap. Safe to run again.
@@ -30,6 +31,32 @@ const CITIES = [
   ['Simcoe', 'Canada', 42.837000, -80.304000], // Ontario (Norfolk County)
   ['Oakville', 'Canada', 43.467500, -79.687700],
   ['Milton', 'Canada', 43.518300, -79.877400], // Ontario
+  // 25 more US cities (2026-12-02)
+  ['Philadelphia', 'United States', 39.952600, -75.165200],
+  ['Atlanta', 'United States', 33.749000, -84.388000],
+  ['Denver', 'United States', 39.739200, -104.990300],
+  ['Nashville', 'United States', 36.162700, -86.781600],
+  ['San Diego', 'United States', 32.715700, -117.161100],
+  ['Phoenix', 'United States', 33.448400, -112.074000],
+  ['Dallas', 'United States', 32.776700, -96.797000],
+  ['Houston', 'United States', 29.760400, -95.369800],
+  ['San Antonio', 'United States', 29.424100, -98.493600],
+  ['Minneapolis', 'United States', 44.977800, -93.265000],
+  ['Detroit', 'United States', 42.331400, -83.045800],
+  ['Pittsburgh', 'United States', 40.440600, -79.995900],
+  ['Baltimore', 'United States', 39.290400, -76.612200],
+  ['Charleston', 'United States', 32.776500, -79.931100], // South Carolina
+  ['Savannah', 'United States', 32.080900, -81.091200],
+  ['Salt Lake City', 'United States', 40.760800, -111.891000],
+  ['Orlando', 'United States', 28.538400, -81.378900],
+  ['St. Louis', 'United States', 38.627000, -90.199400],
+  ['Kansas City', 'United States', 39.099700, -94.578600], // Missouri
+  ['Charlotte', 'United States', 35.227100, -80.843100],
+  ['Cleveland', 'United States', 41.499300, -81.694400],
+  ['Santa Fe', 'United States', 35.687000, -105.937800], // New Mexico
+  ['Memphis', 'United States', 35.149500, -90.049000],
+  ['Asheville', 'United States', 35.595100, -82.551500],
+  ['Anchorage', 'United States', 61.218100, -149.900300],
   ['Ottawa', 'Canada', 45.421500, -75.697200], // already in the original data; listed so it is never added twice
 ];
 
