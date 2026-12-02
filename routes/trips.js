@@ -46,9 +46,14 @@ router.get('/', wrap(async (req, res) => {
   }
   if (f.user_id) { where.push('t.user_id = ?'); params.push(v.int(f.user_id, 'Traveller')); }
   if (f.q) {
-    where.push('(t.trip_name LIKE ? OR u.name LIKE ? OR EXISTS (SELECT 1 FROM trip_destination td2 JOIN destination d2 ON d2.destination_id = td2.destination_id WHERE td2.trip_id = t.trip_id AND d2.city LIKE ?))');
+    // Trip name, traveller, city or country of a stop, or a booked place.
+    where.push(`(t.trip_name LIKE ? OR u.name LIKE ?
+      OR EXISTS (SELECT 1 FROM trip_destination td2 JOIN destination d2 ON d2.destination_id = td2.destination_id
+                 WHERE td2.trip_id = t.trip_id AND (d2.city LIKE ? OR d2.country LIKE ?))
+      OR EXISTS (SELECT 1 FROM trip_attraction ta2 JOIN attraction a2 ON a2.attraction_id = ta2.attraction_id
+                 WHERE ta2.trip_id = t.trip_id AND a2.name LIKE ?))`);
     const like = `%${String(f.q).trim()}%`;
-    params.push(like, like, like);
+    params.push(like, like, like, like, like);
   }
   if (f.destination_id) {
     where.push('EXISTS (SELECT 1 FROM trip_destination td3 WHERE td3.trip_id = t.trip_id AND td3.destination_id = ?)');

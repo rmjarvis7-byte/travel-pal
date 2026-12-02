@@ -10,7 +10,7 @@ const EXPLORE = [
 // Steps whose target is hidden (admin-only, someone else's trip, no trip open) are skipped.
 const TRIPS = [
   { sel: '#new-trip', title: 'Plan a new trip', body: 'Give it a name and dates, then choose who can see it. You need to be logged in to plan a trip.' },
-  { sel: '#trip-q', title: 'Find a trip', body: 'Search by trip name, traveller or city. Press / to jump here.' },
+  { sel: '#trip-q', title: 'Search', body: 'Find any trip you can see, yours or other people’s public ones, by trip name, traveller, city, country, or a place booked on it like a hotel or restaurant. Press / to jump here.' },
   { sel: '#when', title: 'Upcoming or past', body: 'Switch between trips that have not ended yet, ones that are over, or everything.' },
   { sel: '#mine-chip', title: 'Just your trips', body: 'Show only your own trips and the ones other people shared with you.' },
   { sel: '#trip-list', title: 'Pick a trip', body: 'Click any trip to open its plan. A 🔒 means it is private.', big: true },

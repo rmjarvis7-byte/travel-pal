@@ -18,7 +18,7 @@ export function mountTrips(el) {
     <div class="sidebar">
       <div class="pad" style="border-bottom:1px solid var(--line);display:grid;gap:10px">
         <div class="row"><h2 class="grow">Trips</h2><button class="btn primary sm" id="new-trip">${ICON.plus} New trip</button></div>
-        <div class="search">${ICON.search}<input class="input" id="trip-q" placeholder="Trip, traveller or city…"><span class="kbd-hint">/</span></div>
+        <div class="search">${ICON.search}<input class="input" id="trip-q" placeholder="Trip, traveller, city or place…"><span class="kbd-hint">/</span></div>
         <div class="row">
           <div class="chips" id="when">
             ${[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All']].map(([k, l]) => `<span class="chip ${k === state.when ? 'on hotel' : ''}" data-w="${k}">${l}</span>`).join('')}
