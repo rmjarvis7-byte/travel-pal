@@ -1,6 +1,6 @@
 // Travellers (app_user): search, profile, add, edit, remove.
-// Everyone can search travellers by email or name (the group's choice: the
-// email is how people find each other to share trips).
+// The traveller list (names, emails, trip stats) is admin only. A logged-in
+// user may look up one person by their exact email, to share a trip with them.
 const router = require('express').Router();
 const { query, transaction } = require('../db');
 const { wrap, send, HttpError } = require('../lib/http');
@@ -12,6 +12,13 @@ const canEdit = (req, id) => isAdmin(req) || req.user?.user_id === id;
 // GET /api/users?q=  -> up to 50 travellers with (visible) trip statistics
 router.get('/', wrap(async (req, res) => {
   const q = (req.query.q || '').trim().replace(/^@/, '');
+  if (!isAdmin(req)) {
+    requireLogin(req);
+    // Exact email only: no browsing, no partial matches, no statistics.
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(q)) return send(res, []);
+    const rows = await query(res.locals.sql, 'SELECT user_id, name, email FROM app_user WHERE LOWER(email) = ? LIMIT 1', [q.toLowerCase()]);
+    return send(res, rows);
+  }
   const limit = v.int(req.query.limit || 50, 'Limit', { min: 1, max: 200 });
   const admin = isAdmin(req);
   const vis = visibleTrips(req);
@@ -40,6 +47,8 @@ router.get('/', wrap(async (req, res) => {
 // GET /api/users/:id -> traveller with countries visited (visible trips only)
 router.get('/:id', wrap(async (req, res) => {
   const id = v.int(req.params.id, 'Traveller id');
+  requireLogin(req);
+  if (!canEdit(req, id)) throw new HttpError(403, 'Only an admin can see other travellers.', { code: 'ADMIN_ONLY' });
   const vis = visibleTrips(req);
   const [u] = await query(res.locals.sql, `
     SELECT u.user_id, u.username, u.name, u.email, u.role,

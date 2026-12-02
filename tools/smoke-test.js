@@ -67,8 +67,15 @@ let adminId;
   await expectError('a guest cannot plan a trip', call('POST', '/api/trips', { trip_name: 'X' }, 'guest'), 401);
   await expectError('a user cannot move a pin', call('PATCH', '/api/attractions/1/location', { latitude: 1, longitude: 1 }, 'user'), 403);
   await expectError('a user cannot add a city', call('POST', '/api/destinations', { city: 'Nope', country: 'Nowhere', latitude: 1, longitude: 1 }, 'user'), 403);
-  const found = await call('GET', `/api/users?q=${encodeURIComponent(uEmail)}`, null, 'guest');
-  check('search travellers by email', found.ok && found.data[0]?.email === uEmail);
+  await expectError('a guest cannot list travellers', call('GET', '/api/users', null, 'guest'), 401);
+  const browse = await call('GET', '/api/users?q=example', null, 'user');
+  check('a user cannot browse travellers (partial search returns nobody)', browse.ok && browse.data.length === 0);
+  const found = await call('GET', `/api/users?q=${encodeURIComponent(`${adminName}@example.com`)}`, null, 'user');
+  check('a user can look someone up by their exact email', found.ok && found.data.length === 1 && found.data[0].trips === undefined);
+  await expectError('a user cannot open another traveller', call('GET', `/api/users/${ins.insertId}`, null, 'user'), 403);
+  const tlist = await call('GET', '/api/trips?when=all', null, 'guest');
+  check('trip lists show no emails to guests', tlist.ok && tlist.data.every((t) => t.email === undefined));
+  check('trip details show no owner email to others', (await call('GET', '/api/trips/3001', null, 'guest')).data.email === undefined);
   const ptrip = await call('POST', '/api/trips', { trip_name: 'Private smoke', start_date: '2027-05-01', end_date: '2027-05-03', visibility: 'private',
     stops: [{ destination_id: lon.destination_id, arrival_date: '2027-05-01 15:00', departure_date: '2027-05-03 11:00' }] }, 'user');
   check('a user plans their own private trip', ptrip.ok && ptrip.data.visibility === 'private' && ptrip.data.can_edit);

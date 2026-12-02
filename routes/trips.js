@@ -70,6 +70,8 @@ router.get('/', wrap(async (req, res) => {
     GROUP BY t.trip_id, t.trip_name, t.start_date, t.end_date, t.user_id, u.name, u.email, t.visibility
     ORDER BY (t.end_date < CURDATE()), CASE WHEN t.end_date >= CURDATE() THEN t.start_date END ASC, t.start_date DESC
     LIMIT 100`, params);
+  // Emails are for admins only (and your own).
+  if (!isAdmin(req)) for (const r of rows) if (r.user_id !== req.user?.user_id) delete r.email;
   send(res, rows);
 }));
 
@@ -96,6 +98,7 @@ async function loadTrip(log, id, req) {
   const owner = !!req?.user && req.user.user_id === trip.user_id;
   trip.can_edit = owner || isAdmin(req);
   trip.is_owner = owner;
+  if (!trip.can_edit) { delete trip.email; delete trip.username; }
   if (trip.can_edit) {
     trip.shares = await query(log, `SELECT u.user_id, u.username, u.name, u.email FROM trip_share s
       JOIN app_user u ON u.user_id = s.user_id WHERE s.trip_id = ? ORDER BY u.email`, [id]);

@@ -3,6 +3,7 @@ const router = require('express').Router();
 const { query } = require('../db');
 const { wrap, send } = require('../lib/http');
 const v = require('../lib/validate');
+const { visibleTrips } = require('../lib/auth');
 
 // GET /api/insights/overview -> row count of the 10 A3 tables plus attraction_photo
 router.get('/overview', wrap(async (req, res) => {
@@ -97,6 +98,8 @@ router.get('/countries', wrap(async (req, res) => {
 
 // GET /api/insights/top-travellers -> most trips, with countries visited
 router.get('/top-travellers', wrap(async (req, res) => {
+  // Counts only trips this viewer may see, so private trips stay private.
+  const vis = visibleTrips(req);
   const rows = await query(res.locals.sql, `
     SELECT u.user_id, u.name,
            COUNT(DISTINCT t.trip_id)  AS trips,
@@ -106,9 +109,10 @@ router.get('/top-travellers', wrap(async (req, res) => {
     JOIN trip t ON t.user_id = u.user_id
     JOIN trip_destination td ON td.trip_id = t.trip_id
     JOIN destination d ON d.destination_id = td.destination_id
+    WHERE ${vis.sql}
     GROUP BY u.user_id, u.name
     ORDER BY countries DESC, trips DESC
-    LIMIT 10`);
+    LIMIT 10`, vis.params);
   send(res, rows);
 }));
 

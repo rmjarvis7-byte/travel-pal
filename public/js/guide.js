@@ -13,7 +13,6 @@ const WALKTHROUGH = [
   { name: 'Book places into your trip', go: '#/trips', text: 'Open your trip and press “Book” on a stop, or “Plan this day” on a free day. Each day lists what you booked and draws the route on the map; the cost estimate adds up hotels and activities.' },
   { name: 'Share a trip', go: '#/trips', text: 'In “Who can see this trip”, switch between Private and Public, or type a friend’s email to share it with them. Shared trips appear under “Mine” for them.' },
   { name: 'Reschedule or cancel', go: '#/trips', text: 'Use “Reschedule” to move the whole trip (stops and bookings move with it) or “Cancel trip” to delete it.' },
-  { name: 'Find travellers', go: '#/travellers', text: 'Search people by email or name to see how many public trips they have, or to find the right email to share a trip with.' },
   { name: 'Insights', go: '#/insights', text: 'See the most visited cities, the best rated places nobody has booked yet, and hotel prices by country.' },
 ];
 
@@ -63,7 +62,7 @@ function userGuide() {
     <h2 style="margin:26px 0 12px">Keyboard shortcuts</h2>
     <div class="card"><div class="card-b shortcuts" style="padding-top:16px">
       <div><kbd>/</kbd> Search the current page</div>
-      <div><kbd>1</kbd>–<kbd>5</kbd> Explore, Trips, Insights, Travellers, Guide</div>
+      <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>5</kbd> Explore, Trips, Insights, Guide</div>
       <div><kbd>Esc</kbd> Close a dialog</div>
       <div><kbd>?</kbd> button in the header: a quick tour of the page you are on (Explore or Trips)</div>
     </div></div>
