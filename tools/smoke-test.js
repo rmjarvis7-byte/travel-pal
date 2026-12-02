@@ -228,6 +228,9 @@ let adminId;
 
   console.log('\nInsights');
   for (const p of ['overview', 'leaderboard', 'hidden-gems', 'countries', 'top-travellers']) {
+    if (p === 'overview') {
+      await expectError('a guest cannot see insights', call('GET', '/api/insights/overview', null, 'guest'), 401);
+    }
     const r = await call('GET', `/api/insights/${p}`);
     check(`insights/${p}`, r.ok && (Array.isArray(r.data) ? r.data.length > 0 : Object.keys(r.data).length === 11));
   }

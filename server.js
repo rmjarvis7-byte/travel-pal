@@ -54,7 +54,7 @@ app.use('/api/destinations', require('./routes/destinations'));
 app.use('/api/attractions', require('./routes/attractions'));
 app.use('/api/trips', require('./routes/trips'));
 app.use('/api/users', require('./routes/users'));
-app.use('/api/insights', require('./routes/insights'));
+app.use('/api/insights', adminOnly, require('./routes/insights')); // admin only
 app.use('/api/osm', require('./routes/osm'));
 
 app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'No such API route.' }));

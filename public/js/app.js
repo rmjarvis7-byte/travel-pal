@@ -23,8 +23,8 @@ function route() {
   const [path, qs] = hash.split('?');
   const [name, ...params] = path.split('/');
   let view = views[name] ? name : 'explore';
-  // The traveller list is admin only (the server refuses it too).
-  if (view === 'travellers' && !isAdmin()) { history.replaceState(null, '', '#/explore'); view = 'explore'; }
+  // Travellers and Insights are admin only (the server refuses them too).
+  if ((view === 'travellers' || view === 'insights') && !isAdmin()) { history.replaceState(null, '', '#/explore'); view = 'explore'; }
   const query = Object.fromEntries(new URLSearchParams(qs || ''));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));

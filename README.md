@@ -67,7 +67,8 @@ Press **Log in** (top right) to log in or create an account. The server checks e
 
 | | Guest | User | Admin |
 |---|---|---|---|
-| Browse cities, places, public trips, insights | ✓ | ✓ | ✓ |
+| Browse cities, places and public trips | ✓ | ✓ | ✓ |
+| Insights page | | | ✓ |
 | Plan, edit and cancel **their own** trips | | ✓ | ✓ (any trip) |
 | Make a trip private or public, share it by email | | own trips | ✓ |
 | See private trips | | own + shared with them | all |

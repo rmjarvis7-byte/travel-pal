@@ -765,6 +765,7 @@ a.btn, a.btn:hover { text-decoration: none; }
 
 /* Admin tools: hidden for everyone else (the server refuses them anyway). */
 body:not(.role-admin) #nav a[data-view="travellers"],
+body:not(.role-admin) #nav a[data-view="insights"],
 body:not(.role-admin) #sql-toggle,
 body:not(.role-admin) #sql-drawer,
 body:not(.role-admin) #add-city,
