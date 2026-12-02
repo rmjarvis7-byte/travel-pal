@@ -1,4 +1,4 @@
-// Leaflet helpers: street maps (CARTO Voyager, OpenStreetMap, light, satellite), an offline fallback
+// Leaflet helpers: street maps (OpenStreetMap, satellite), an offline fallback
 // (country outlines drawn from world-atlas when tiles cannot load, e.g. in a
 // lab with no internet), and coloured pins for each attraction type.
 import { ICON, TYPE_COLOR } from './ui.js';
@@ -6,14 +6,11 @@ import { ICON, TYPE_COLOR } from './ui.js';
 // Free street-map styles. All need internet; the app falls back to an offline
 // outline map when none can load. Attribution is required by each provider.
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const CARTO_ATTR = `${OSM_ATTR} &copy; <a href="https://carto.com/attributions">CARTO</a>`;
 export const BASEMAPS = {
-  'Streets (Voyager)': { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', attribution: CARTO_ATTR, subdomains: 'abcd', maxZoom: 20 },
   'OpenStreetMap': { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_ATTR, maxZoom: 19 },
-  'Light': { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', attribution: CARTO_ATTR, subdomains: 'abcd', maxZoom: 20 },
   'Satellite': { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', maxZoom: 19 },
 };
-const DEFAULT_BASEMAP = 'Streets (Voyager)';
+const DEFAULT_BASEMAP = 'OpenStreetMap';
 function savedBasemap() {
   try { const v = localStorage.getItem('tp-basemap'); return BASEMAPS[v] ? v : DEFAULT_BASEMAP; } catch { return DEFAULT_BASEMAP; }
 }

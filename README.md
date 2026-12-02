@@ -51,8 +51,8 @@ Open **PowerShell** in this folder.
 
 ### Map
 
-The map uses free street tiles: **CARTO Voyager** by default, with a switcher (top right of the map)
-for **OpenStreetMap**, **Light** and **Satellite** (Esri). The choice is remembered. Tiles need
+The map uses free **OpenStreetMap** street tiles by default, with a switcher (top right of the map)
+for **Satellite** (Esri). The choice is remembered. Tiles need
 internet; without it the app switches to an offline outline map (country shapes, then a plain grid
 when zoomed in) and keeps working.
 
