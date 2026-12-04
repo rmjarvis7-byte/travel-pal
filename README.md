@@ -51,8 +51,11 @@ Open **PowerShell** in this folder.
 
 ### Map
 
-The map uses free **OpenStreetMap** street tiles by default, with a switcher (top right of the map)
-for **Satellite** (Esri). The choice is remembered. Tiles need
+The map uses the free **Streets** vector map (OpenFreeMap, OpenStreetMap data, drawn with MapLibre) by
+default. Its city and street names follow the viewer's language: the **Aa** picker (top right) chooses
+the browser's language, a specific one, or local names; where OpenStreetMap has no name in that
+language, a Latin spelling or the local name is shown. The switcher also offers **OpenStreetMap (local
+names)** raster tiles and **Satellite** (Esri). Choices are remembered. Tiles need
 internet; without it the app switches to an offline outline map (country shapes, then a plain grid
 when zoomed in) and keeps working.
 

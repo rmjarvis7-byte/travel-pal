@@ -15,6 +15,8 @@ app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/leaflet', express.static(path.join(__dirname, 'node_modules/leaflet/dist')));
 app.use('/vendor/markercluster', express.static(path.join(__dirname, 'node_modules/leaflet.markercluster/dist')));
+app.use('/vendor/maplibre', express.static(path.join(__dirname, 'node_modules/maplibre-gl/dist')));
+app.use('/vendor/maplibre-leaflet', express.static(path.join(__dirname, 'node_modules/@maplibre/maplibre-gl-leaflet')));
 app.use('/vendor/topojson', express.static(path.join(__dirname, 'node_modules/topojson-client/dist')));
 app.get('/vendor/world/countries-50m.json', (req, res) =>
   res.sendFile(path.join(__dirname, 'node_modules/world-atlas/countries-50m.json')));

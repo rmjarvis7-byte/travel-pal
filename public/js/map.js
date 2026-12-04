@@ -6,13 +6,52 @@ import { ICON, TYPE_COLOR } from './ui.js';
 // Free street-map styles. All need internet; the app falls back to an offline
 // outline map when none can load. Attribution is required by each provider.
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+// "Streets" is a vector map (OpenFreeMap, no key needed) whose labels are drawn
+// in the browser, so city and street names can follow the viewer's language.
 export const BASEMAPS = {
-  'OpenStreetMap': { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_ATTR, maxZoom: 19 },
+  'Streets': { vector: true, style: 'https://tiles.openfreemap.org/styles/liberty', attribution: `<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ${OSM_ATTR}`, maxZoom: 19 },
+  'OpenStreetMap (local names)': { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM_ATTR, maxZoom: 19 },
   'Satellite': { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', maxZoom: 19 },
 };
-const DEFAULT_BASEMAP = 'OpenStreetMap';
+const hasWebGL = (() => { try { return !!document.createElement('canvas').getContext('webgl'); } catch { return false; } })();
+const vectorOk = () => hasWebGL && !!window.maplibregl && !!L.maplibreGL;
+const DEFAULT_BASEMAP = () => (vectorOk() ? 'Streets' : 'OpenStreetMap (local names)');
 function savedBasemap() {
-  try { const v = localStorage.getItem('tp-basemap'); return BASEMAPS[v] ? v : DEFAULT_BASEMAP; } catch { return DEFAULT_BASEMAP; }
+  try {
+    const v = localStorage.getItem('tp-basemap');
+    return BASEMAPS[v] && (!BASEMAPS[v].vector || vectorOk()) ? v : DEFAULT_BASEMAP();
+  } catch { return DEFAULT_BASEMAP(); }
+}
+
+// Map label language. "auto" follows the browser; "local" shows names as
+// written locally (e.g. Japanese in Tokyo).
+export const MAP_LANGS = [
+  ['auto', 'Browser language'], ['en', 'English'], ['fr', 'Français'], ['es', 'Español'], ['de', 'Deutsch'],
+  ['it', 'Italiano'], ['pt', 'Português'], ['zh', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['ar', 'العربية'], ['hi', 'हिन्दी'], ['local', 'Local names'],
+];
+const NON_LATIN = new Set(['zh', 'ja', 'ko', 'ar', 'hi', 'ru', 'el', 'he', 'th', 'fa', 'uk']);
+function savedLang() { try { return localStorage.getItem('tp-map-lang') || 'auto'; } catch { return 'auto'; } }
+function resolveLang(v) {
+  if (v !== 'auto') return v;
+  return (navigator.language || 'en').slice(0, 2).toLowerCase();
+}
+/** MapLibre label expression: the chosen language, else a Latin spelling, else the local name. */
+function labelExpr(lang) {
+  if (lang === 'local') return ['get', 'name'];
+  const e = ['coalesce', ['get', `name:${lang}`]];
+  if (lang === 'en') e.push(['get', 'name_en']);
+  if (!NON_LATIN.has(lang)) e.push(['get', 'name:latin']);
+  e.push(['get', 'name']);
+  return e;
+}
+function applyLang(gl, lang) {
+  const style = gl.getStyle?.();
+  if (!style) return;
+  for (const layer of style.layers) {
+    const f = layer.layout?.['text-field'];
+    // Only name labels; house numbers and road shields stay as they are.
+    if (layer.type === 'symbol' && f && JSON.stringify(f).includes('name')) gl.setLayoutProperty(layer.id, 'text-field', labelExpr(lang));
+  }
 }
 
 let worldCache = null;
@@ -36,32 +75,73 @@ export function createMap(el, { center = [30, 0], zoom = 2, minZoom = 2 } = {}) 
   L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 
   // One tile layer per style, with a switcher (top right). The choice is remembered.
-  const layers = {};
-  for (const [name, b] of Object.entries(BASEMAPS)) {
-    layers[name] = L.tileLayer(b.url, { attribution: b.attribution, subdomains: b.subdomains || 'abc', maxZoom: b.maxZoom, detectRetina: false });
-  }
-  const start = savedBasemap();
-  layers[start].addTo(map);
-  map.setMaxZoom(BASEMAPS[start].maxZoom);
-  const switcher = L.control.layers(layers, null, { position: 'topright', collapsed: true }).addTo(map);
-  map.on('baselayerchange', (e) => {
-    try { localStorage.setItem('tp-basemap', e.name); } catch { /* private mode */ }
-    map.setMaxZoom(BASEMAPS[e.name].maxZoom);
-  });
-
   // If no street tiles load at all (no internet, blocked network), switch to
   // the offline outline map so the app still works.
   let loaded = 0;
   let failed = 0;
   let offline = false;
-  Object.values(layers).forEach((t) => {
-    t.on('tileload', () => { loaded++; });
-    t.on('tileerror', () => { failed++; if (!offline && loaded === 0 && failed >= 4) goOffline(); });
+  const tileFailed = (n = 1) => { failed += n; if (!offline && loaded === 0 && failed >= 4) goOffline(); };
+
+  const layers = {};
+  let lang = savedLang();
+  for (const [name, b] of Object.entries(BASEMAPS)) {
+    if (b.vector) {
+      if (!vectorOk()) continue;
+      const v = L.maplibreGL({ style: b.style, attribution: b.attribution, interactive: false });
+      // The MapLibre map exists once the layer is on the map.
+      v.on('add', () => {
+        const gl = v.getMaplibreMap();
+        if (!gl || gl._tpWired) return;
+        gl._tpWired = true;
+        gl.on('styledata', () => applyLang(gl, resolveLang(lang)));
+        gl.on('data', (e) => { if (e.dataType === 'source' && e.tile) loaded++; });
+        gl.on('error', (e) => tileFailed(e?.error?.status || /style|fetch/i.test(String(e?.error?.message)) ? 4 : 1));
+      });
+      layers[name] = v;
+    } else {
+      const t = L.tileLayer(b.url, { attribution: b.attribution, subdomains: b.subdomains || 'abc', maxZoom: b.maxZoom, detectRetina: false });
+      t.on('tileload', () => { loaded++; });
+      t.on('tileerror', () => tileFailed());
+      layers[name] = t;
+    }
+  }
+  const start = savedBasemap();
+  layers[start].addTo(map);
+  map.setMaxZoom(BASEMAPS[start].maxZoom);
+  const switcher = L.control.layers(layers, null, { position: 'topright', collapsed: true }).addTo(map);
+
+  // Label language picker, shown while the Streets map is on.
+  const LangControl = L.Control.extend({
+    onAdd() {
+      const box = L.DomUtil.create('div', 'leaflet-bar map-lang');
+      box.innerHTML = `<label title="Language of place names on the map"><span>Aa</span><select aria-label="Map language">${MAP_LANGS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>`;
+      const sel = box.querySelector('select');
+      sel.value = MAP_LANGS.some(([k]) => k === lang) ? lang : 'auto';
+      L.DomEvent.disableClickPropagation(box);
+      sel.addEventListener('change', () => {
+        lang = sel.value;
+        try { localStorage.setItem('tp-map-lang', lang); } catch { /* private mode */ }
+        const gl = layers.Streets?.getMaplibreMap?.();
+        if (gl) applyLang(gl, resolveLang(lang));
+      });
+      return box;
+    },
+  });
+  const langControl = new LangControl({ position: 'topright' });
+  const syncLangControl = (name) => {
+    if (BASEMAPS[name]?.vector) langControl.addTo(map); else langControl.remove();
+  };
+  syncLangControl(start);
+  map.on('baselayerchange', (e) => {
+    try { localStorage.setItem('tp-basemap', e.name); } catch { /* private mode */ }
+    map.setMaxZoom(BASEMAPS[e.name].maxZoom);
+    syncLangControl(e.name);
   });
   async function goOffline() {
     offline = true;
     Object.values(layers).forEach((t) => map.removeLayer(t));
     map.removeControl(switcher);
+    langControl.remove();
     // No internet: draw land and borders ourselves so the map still makes sense.
     el.classList.add('offline-map');
     el.style.background = '#cfe6ee';

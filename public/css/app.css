@@ -806,3 +806,8 @@ body:not(.role-admin) .card:has(#price-form) { display: none !important; }
 .pw-wrap .input { padding-right: 64px; }
 .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: var(--sand-2); color: var(--ink); border-radius: 6px; padding: 4px 9px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .pw-wrap input::-ms-reveal, .pw-wrap input::-ms-clear { display: none; }
+
+/* Map label language picker (Streets map) */
+.map-lang { background: #fff; padding: 2px 6px; }
+.map-lang label { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.map-lang select { border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--ink); max-width: 130px; cursor: pointer; }
