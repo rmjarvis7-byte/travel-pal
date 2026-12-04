@@ -339,6 +339,9 @@ label.field > span .req { color: var(--coral); }
 }
 .city-dot.showcase { background: var(--teal); color: var(--ink); }
 .city-dot.placed { background: var(--ink); }
+/* Approximate vs hand-placed cities only matters to admins; everyone else sees one colour. */
+body:not(.role-admin) .city-dot:not(.showcase):not(.country) { background: var(--ink); }
+body:not(.role-admin) #map-note { display: none !important; }
 .city-dot.country { background: rgba(14, 124, 134, .92); font-size: 13px; border-width: 3px; cursor: pointer; }
 .city-dot.country:hover { transform: scale(1.1); }
 .city-label {
