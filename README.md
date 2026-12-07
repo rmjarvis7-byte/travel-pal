@@ -14,9 +14,24 @@ Planning a multi-city trip means juggling hotels, restaurants and activities acr
 Travel Pal keeps every traveller's trips, stops and bookings in one database and puts them on a map,
 so you can find a place, book it into the right stop, and see what the trip will cost.
 
-## Run it on Windows (MySQL 8.0 + Node 18 or newer)
+## Run it (MySQL 8.0 + Node 18 or newer)
 
-Open **PowerShell** in this folder.
+**Quick start** (about 2 minutes): unzip, open a terminal in the `travel-pal` folder, then
+
+```
+npm install
+copy .env.example .env      (macOS/Linux: cp .env.example .env)
+```
+put your MySQL root password in `.env` as `DB_PASSWORD=...`, then
+
+```
+npm run setup-db
+npm start
+```
+and open <http://localhost:3000>. The same steps with more detail, for Windows PowerShell:
+
+> PowerShell says *running scripts is disabled*? Use `npm.cmd` instead of `npm` (e.g. `npm.cmd start`).
+> Not using `root`? Set `DB_USER` too; that account needs rights to create the `travel_pal` database.
 
 1. **Install packages**
    ```powershell
@@ -46,7 +61,7 @@ Open **PowerShell** in this folder.
    ```powershell
    npm test
    ```
-   About 57 checks over every feature and error path (the live OpenStreetMap import checks are
+   About 85 checks over every feature and error path (the live OpenStreetMap import checks are
    skipped, with a note, when OpenStreetMap cannot be reached). The test cleans up the rows it creates.
 
 ### Map
