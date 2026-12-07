@@ -78,6 +78,7 @@ app.listen(PORT, async () => {
     }
   } catch (e) {
     console.error('Could not connect to MySQL:', e.message);
-    console.error('Check that MySQL is running and that .env has the right DB_USER / DB_PASSWORD.');
+    if (!require('fs').existsSync(path.join(__dirname, '.env'))) console.error('No .env file yet: run  npm run setup-db  first (it asks for your MySQL password and loads the database).');
+    else console.error('Check that MySQL is running and that .env has the right DB_USER / DB_PASSWORD.');
   }
 });
