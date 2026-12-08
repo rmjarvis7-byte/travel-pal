@@ -25,7 +25,7 @@ STEPS
         npm start
      Leave this window open and go to  http://localhost:3000
 
-  5. (Optional) Run the 85 automatic checks in a second terminal while the app runs:
+  5. (Optional) Run the automatic checks (about 85-90) in a second terminal while the app runs:
         npm test
 
 IF SOMETHING GOES WRONG

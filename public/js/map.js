@@ -93,9 +93,20 @@ export function createMap(el, { center = [30, 0], zoom = 2, minZoom = 2 } = {}) 
         const gl = v.getMaplibreMap();
         if (!gl || gl._tpWired) return;
         gl._tpWired = true;
-        gl.on('styledata', () => applyLang(gl, resolveLang(lang)));
+        let ready = false;
+        // Give the Streets map 15 s to load its style; if it cannot, use the raster map.
+        const timer = setTimeout(() => { if (!ready) vectorFailed(); }, 15000);
+        // 'styledata' fires once the style itself has arrived; 'load' waits for every
+        // first tile, font and icon, so one slow or missing tile must not count.
+        gl.on('styledata', () => {
+          if (!ready) { ready = true; loaded++; clearTimeout(timer); }
+          applyLang(gl, resolveLang(lang));
+        });
         gl.on('data', (e) => { if (e.dataType === 'source' && e.tile) loaded++; });
-        gl.on('error', (e) => tileFailed(e?.error?.status || /style|fetch/i.test(String(e?.error?.message)) ? 4 : 1));
+        // Only a style that never loads counts as a failure. A missing tile, font
+        // or icon afterwards is normal on the free server and must not switch the
+        // whole map off (that used to send the map offline and hide the Aa picker).
+        gl.on('error', () => { if (!ready) { clearTimeout(timer); vectorFailed(); } });
       });
       layers[name] = v;
     } else {
@@ -106,9 +117,30 @@ export function createMap(el, { center = [30, 0], zoom = 2, minZoom = 2 } = {}) 
     }
   }
   const start = savedBasemap();
+  let current = start;
   layers[start].addTo(map);
   map.setMaxZoom(BASEMAPS[start].maxZoom);
   const switcher = L.control.layers(layers, null, { position: 'topright', collapsed: true }).addTo(map);
+  const RASTER = 'OpenStreetMap (local names)';
+  function showBase(name) {
+    if (name === current || !layers[name]) return;
+    map.removeLayer(layers[current]);
+    layers[name].addTo(map);
+    current = name;
+    map.setMaxZoom(BASEMAPS[name].maxZoom);
+    try { localStorage.setItem('tp-basemap', name); } catch { /* private mode */ }
+  }
+  // The Streets map could not load (blocked or down): carry on with the raster map.
+  let vectorDead = false;
+  function vectorFailed() {
+    if (vectorDead || offline) return;
+    vectorDead = true;
+    const v = layers.Streets;
+    if (current === 'Streets') showBase(RASTER);
+    switcher.removeLayer(v);
+    delete layers.Streets;
+    langControl.remove();
+  }
 
   // Label language picker, shown while the Streets map is on.
   const LangControl = L.Control.extend({
@@ -121,21 +153,21 @@ export function createMap(el, { center = [30, 0], zoom = 2, minZoom = 2 } = {}) 
       sel.addEventListener('change', () => {
         lang = sel.value;
         try { localStorage.setItem('tp-map-lang', lang); } catch { /* private mode */ }
+        // Only the Streets map can redraw its labels, so picking a language switches to it.
+        if (current !== 'Streets') showBase('Streets');
         const gl = layers.Streets?.getMaplibreMap?.();
         if (gl) applyLang(gl, resolveLang(lang));
       });
       return box;
     },
   });
+  // Always shown while the Streets map is available, whichever map is on.
   const langControl = new LangControl({ position: 'topright' });
-  const syncLangControl = (name) => {
-    if (BASEMAPS[name]?.vector) langControl.addTo(map); else langControl.remove();
-  };
-  syncLangControl(start);
+  if (layers.Streets) langControl.addTo(map);
   map.on('baselayerchange', (e) => {
+    current = e.name;
     try { localStorage.setItem('tp-basemap', e.name); } catch { /* private mode */ }
     map.setMaxZoom(BASEMAPS[e.name].maxZoom);
-    syncLangControl(e.name);
   });
   async function goOffline() {
     offline = true;
