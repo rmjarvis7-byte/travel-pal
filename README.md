@@ -14,15 +14,26 @@ Planning a multi-city trip means juggling hotels, restaurants and activities acr
 Travel Pal keeps every traveller's trips, stops and bookings in one database and puts them on a map,
 so you can find a place, book it into the right stop, and see what the trip will cost.
 
-## Run it on Windows (MySQL 8.0 + Node 18 or newer)
+## Run it (MySQL 8.0 + Node 18 or newer)
 
-Open **PowerShell** in this folder.
+**Quick start** (also in `HOW-TO-RUN.txt`): unzip, open a terminal in the `travel-pal` folder, then
+
+```
+npm install
+npm run setup-db      (asks for your MySQL user and password, writes .env, loads the database)
+npm start
+```
+and open <http://localhost:3000>. The same steps with more detail, for Windows PowerShell:
+
+> PowerShell says *running scripts is disabled*? Use `npm.cmd` instead of `npm` (e.g. `npm.cmd start`).
+> Not using `root`? Type that user when `setup-db` asks; it needs rights to create the `travel_pal` database.
 
 1. **Install packages**
    ```powershell
    npm install
    ```
-2. **Create your `.env`** from the template and type your own MySQL password into it:
+2. **Your MySQL login** goes in `.env`. `npm run setup-db` (next step) asks for it and writes
+   the file when it is missing, or when MySQL refuses the password in it. To make it by hand instead:
    ```powershell
    copy .env.example .env
    notepad .env
@@ -46,7 +57,7 @@ Open **PowerShell** in this folder.
    ```powershell
    npm test
    ```
-   About 57 checks over every feature and error path (the live OpenStreetMap import checks are
+   About 85 checks over every feature and error path (the live OpenStreetMap import checks are
    skipped, with a note, when OpenStreetMap cannot be reached). The test cleans up the rows it creates.
 
 ### Map

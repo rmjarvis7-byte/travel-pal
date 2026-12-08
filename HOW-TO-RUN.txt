@@ -1,0 +1,46 @@
+TRAVEL PAL - HOW TO RUN (about 5 minutes)
+AISE 3309 Assignment 4, Group 1
+
+YOU NEED
+  - Node.js 18 or newer      https://nodejs.org   (check: node -v)
+  - MySQL Server 8.0         https://dev.mysql.com/downloads/installer/
+    running, and the password of your MySQL "root" user (or another user
+    that can create databases).
+  - Internet, for the street map and photos (the app still works without it,
+    with a plain outline map).
+
+STEPS
+  1. Unzip, then open a terminal IN THIS FOLDER
+     (Windows: in File Explorer, click the address bar, type  powershell , press Enter).
+
+  2. Install the packages:
+        npm install
+
+  3. Load the database. It asks for your MySQL user and password, saves them
+     in a file called .env, and loads the travel_pal database
+     (this REPLACES any existing database named travel_pal):
+        npm run setup-db
+
+  4. Start the app:
+        npm start
+     Leave this window open and go to  http://localhost:3000
+
+  5. (Optional) Run the automatic checks (about 85-90) in a second terminal while the app runs:
+        npm test
+
+IF SOMETHING GOES WRONG
+  - "running scripts is disabled on this system" (PowerShell):
+        use  npm.cmd  instead of  npm   (e.g.  npm.cmd install ,  npm.cmd start )
+  - "MySQL is not running" / ECONNREFUSED:
+        Windows: open Services, find MySQL80, click Start. Then run step 3 again.
+  - "Access denied": the MySQL password was wrong. Run  npm run setup-db  again;
+        it asks again. (Or delete the .env file and rerun it.)
+  - Port 3000 already in use: change PORT=3000 in .env to another number, e.g. 3001.
+
+LOGGING IN
+  Browsing cities, places and public trips needs no account.
+  "Log in" (top right) lets you create an account to plan your own trips.
+  The admin account (group1_3309) unlocks editing places, Insights and the
+  SQL console; its password is given separately by the group.
+
+More detail (features, SQL, structure): README.md
